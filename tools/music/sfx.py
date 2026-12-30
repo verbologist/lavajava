@@ -48,6 +48,8 @@ BURST = (9, 125)
 DEBRIS = (4, 125)
 JET = (7, 125)
 CYMBAL = (11, 119)
+GUNSHOT = (0, 127)
+PUNCH = (3, 126)
 BASSOON = (0, 70)
 
 
@@ -120,18 +122,59 @@ def build_all(out):
     one("sfx_rumble_loop", out, rumble, 120, loop_beats=12, loudness_db=-11.0,
         eq_opts={"highpass": 35.0, "lowpass": 5000.0, "bass_boost_db": 4.0, "bass_hz": 110.0})
 
-    for v in range(4):  # explosion booms during the flood
-        def boom(s, v=v):
-            inst(s, 0, EXPLOSION, 127, reverb=55)
-            inst(s, 1, EXPLOSION, 120, reverb=55)
-            inst(s, 2, DEBRIS, 100, reverb=45)
-            inst(s, 3, THUNDER, 115, reverb=60)
-            s.note(0, 0, 2.0, 60 - v * 3, 127, human=False)
-            s.note(1, 0.02, 2.0, 48 - v * 2, 120, human=False)
-            s.note(2, 0.12, 1.2, 52 + v * 3, 90, human=False)
-            s.note(3, 0.25, 3.0, 45 + v, 105, human=False)
-        one(f"sfx_boom_{v + 1}", out, boom, 120, loudness_db=-10.0,
-            eq_opts={"highpass": 30.0, "bass_boost_db": 4.0, "bass_hz": 90.0})
+    # Ten different explosion characters for the flood, each a different recipe.
+    def deep_thud(s):        # huge, low, slow
+        inst(s, 0, EXPLOSION, 127, reverb=70); inst(s, 1, BASS_DRUM, 127, reverb=70); inst(s, 2, THUNDER, 115, reverb=70)
+        s.note(0, 0, 2.5, 40, 127, human=False); s.note(1, 0, 2.0, 28, 127, human=False); s.note(2, 0.2, 3.0, 36, 110, human=False)
+
+    def sharp_crack(s):      # bright, snappy blast
+        inst(s, 0, EXPLOSION, 127, reverb=45); inst(s, 1, GUNSHOT, 120, reverb=45); inst(s, 2, CYMBAL, 100, reverb=45)
+        s.note(0, 0, 1.5, 66, 127, human=False); s.note(1, 0, 0.6, 58, 120, human=False); s.note(2, 0.01, 1.5, 72, 90, human=False)
+
+    def double_blast(s):     # ba-BOOM
+        inst(s, 0, EXPLOSION, 127, reverb=55); inst(s, 1, EXPLOSION, 127, reverb=55); inst(s, 2, TIMPANI, 120, reverb=55)
+        s.note(0, 0, 1.5, 58, 115, human=False); s.note(1, 0.35, 2.0, 48, 127, human=False); s.note(2, 0.35, 1.5, 33, 127, human=False)
+
+    def rolling(s):          # a boom that rolls on like thunder
+        inst(s, 0, EXPLOSION, 125, reverb=70); inst(s, 1, THUNDER, 127, reverb=80); inst(s, 2, TIMPANI, 110, reverb=70)
+        s.note(0, 0, 2.0, 50, 120, human=False); s.note(1, 0.1, 5.0, 40, 127, human=False)
+        for k in range(12):
+            s.note(2, 0.2 + k * 0.11, 0.2, 35 + (k % 2) * 2, 110 - k * 6, human=False)
+
+    def debris(s):           # blast + rocks and rubble raining down
+        inst(s, 0, EXPLOSION, 127, reverb=55); inst(s, 1, DEBRIS, 120, reverb=50); inst(s, 2, PUNCH, 100, reverb=40)
+        s.note(0, 0, 1.6, 54, 125, human=False); s.note(1, 0.15, 1.8, 50, 120, human=False)
+        for k in range(7):
+            s.note(2, 0.5 + k * 0.13 + (k % 3) * 0.03, 0.2, 40 + (k * 7) % 12, 90 - k * 7, human=False)
+
+    def whoosh_boom(s):      # sucking whoosh, then KABOOM
+        inst(s, 0, REV_CYMBAL, 120, reverb=40); inst(s, 1, EXPLOSION, 127, reverb=60); inst(s, 2, BASS_DRUM, 127, reverb=60)
+        s.note(0, 0, 0.9, 60, 120, human=False); s.note(1, 0.85, 2.0, 52, 127, human=False); s.note(2, 0.85, 1.5, 30, 127, human=False)
+
+    def lava_bombs(s):       # a spray of smaller pops: lava bombs landing
+        inst(s, 0, EXPLOSION, 115, reverb=50); inst(s, 1, GUNSHOT, 100, reverb=50); inst(s, 2, BUBBLES, 100, reverb=40)
+        for k in range(6):
+            s.note(0 if k % 2 == 0 else 1, k * 0.16 + (k % 2) * 0.04, 0.8, 60 + (k * 5) % 9, 118 - k * 5, human=False)
+        s.note(2, 0.3, 1.2, 55, 90, human=False)
+
+    def distant(s):          # far-off boom, muffled
+        inst(s, 0, EXPLOSION, 110, reverb=100); inst(s, 1, THUNDER, 110, reverb=100)
+        s.note(0, 0, 2.5, 44, 120, human=False); s.note(1, 0.05, 3.5, 34, 115, human=False)
+
+    def burst_crackle(s):    # noisy burst with crackling sparks
+        inst(s, 0, BURST, 127, reverb=50); inst(s, 1, EXPLOSION, 120, reverb=50); inst(s, 2, APPLAUSE, 110, reverb=40)
+        s.note(0, 0, 0.8, 62, 127, human=False); s.note(1, 0.02, 1.5, 50, 118, human=False); s.note(2, 0.1, 1.6, 90, 110, human=False)
+
+    def triple(s):           # BOOM-boom-BOOM
+        inst(s, 0, EXPLOSION, 127, reverb=55); inst(s, 1, TIMPANI, 120, reverb=55)
+        for k, (p, v) in enumerate(((52, 127), (60, 105), (46, 127))):
+            s.note(0, k * 0.28, 1.6, p, v, human=False); s.note(1, k * 0.28, 1.0, 31 + k * 2, v, human=False)
+
+    recipes = [deep_thud, sharp_crack, double_blast, rolling, debris, whoosh_boom, lava_bombs, distant, burst_crackle, triple]
+    for v, build in enumerate(recipes):
+        muffled = build is distant
+        one(f"sfx_boom_{v + 1}", out, build, 120, loudness_db=-11.0 if muffled else -10.0,
+            eq_opts={"highpass": 30.0, "bass_boost_db": 4.0, "bass_hz": 90.0, "lowpass": 900.0 if muffled else None})
 
     def steam(s):
         inst(s, 0, BREATH, 120)

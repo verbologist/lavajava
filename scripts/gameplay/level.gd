@@ -1193,7 +1193,15 @@ func _run_finale(delta: float) -> void:
 	_boom_t -= delta
 	if _boom_t <= 0.0 and _finale_t < 12.0:
 		_boom_t = _rng.randf_range(0.7, 1.8)
-		Audio.sfx("boom", 8.0, _rng.randf_range(0.85, 1.15), 0.05, 0.0, "Eruption")
+		# Booms burst from all around: some right on top of you, others off to the sides or far away.
+		if _rng.randf() < 0.35:
+			Audio.sfx("boom", 8.0, _rng.randf_range(0.85, 1.15), 0.05, 0.0, "Eruption")
+		else:
+			var a := _rng.randf() * TAU
+			var d := _rng.randf_range(12.0, 55.0)
+			var at := player.position + Vector3(cos(a) * d, 4.0, sin(a) * d)
+			Audio.sfx_at("boom", at, 14.0, _rng.randf_range(0.8, 1.2), 0.05, 0.0, "Eruption", 40.0)
+			puff(at, "smoke")
 		cam.shake = maxf(cam.shake, 0.85)
 	if _finale_t > 15.0:
 		state = "won"

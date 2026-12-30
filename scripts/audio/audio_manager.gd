@@ -81,7 +81,7 @@ func duck_music(amount_db: float = -10.0, seconds: float = 2.5, also_sfx_db: flo
 func _pick(sound: String) -> AudioStream:
 	if not _variants.has(sound):
 		var list: Array[AudioStream] = []
-		for i in range(1, 9):
+		for i in range(1, 13):
 			for ext in ["ogg", "wav"]:
 				var p := "res://audio/%s_%d.%s" % [sound, i, ext]
 				if ResourceLoader.exists(p):
@@ -182,7 +182,7 @@ func sfx(sound: String, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0
 
 
 ## One-shot at a world position.
-func sfx_at(sound: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0.1, limit: float = 0.0) -> void:
+func sfx_at(sound: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0.1, limit: float = 0.0, bus: String = "SFX", unit: float = 12.0) -> void:
 	if _limited(sound, limit) or _active_3d >= MAX_3D:
 		return
 	var s := _pick("sfx_" + sound)
@@ -190,12 +190,12 @@ func sfx_at(sound: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0
 	if s == null or scene == null:
 		return
 	var p := AudioStreamPlayer3D.new()
-	p.bus = "SFX"
+	p.bus = bus
 	p.stream = s
 	p.volume_db = vol_db + linear_to_db(maxf(sfx_volume, 0.001))
 	p.pitch_scale = pitch * (1.0 + randf_range(-rand, rand))
-	p.unit_size = 12.0
-	p.max_distance = 110.0
+	p.unit_size = unit
+	p.max_distance = maxf(110.0, unit * 10.0)
 	scene.add_child(p)
 	p.global_position = pos
 	_active_3d += 1
