@@ -16,21 +16,74 @@ var _amb: AudioStreamPlayer
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_i := 0
 var _recent := {}
+var _variants := {}
+var _active_3d := 0
+const MAX_3D := 16
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_buses()
 	for i in 2:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -80.0
+		p.bus = "Music"
 		add_child(p)
 		_music.append(p)
 	_amb = AudioStreamPlayer.new()
+	_amb.bus = "Ambience"
 	add_child(_amb)
 	for i in 12:
 		var s := AudioStreamPlayer.new()
+		s.bus = "SFX"
 		add_child(s)
 		_pool.append(s)
+
+
+## Mixer: Music / SFX / Ambience buses into a limited master.
+func _setup_buses() -> void:
+	for bus_name in ["Music", "SFX", "Ambience"]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus_name)
+			AudioServer.set_bus_send(i, "Master")
+	var sfx_i := AudioServer.get_bus_index("SFX")
+	if AudioServer.get_bus_effect_count(sfx_i) == 0:
+		var comp := AudioEffectCompressor.new()
+		comp.threshold = -14.0
+		comp.ratio = 3.0
+		AudioServer.add_bus_effect(sfx_i, comp)
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = -0.8
+		AudioServer.add_bus_effect(0, lim)
+
+
+## Briefly lower the music under a big moment (eruption, win jingle).
+func duck_music(amount_db: float = -10.0, seconds: float = 2.5) -> void:
+	var i := AudioServer.get_bus_index("Music")
+	var tw := create_tween()
+	tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), 0.0, amount_db, 0.15)
+	tw.tween_interval(seconds)
+	tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), amount_db, 0.0, 1.2)
+
+
+## Recorded variants (sfx_name_1.ogg, sfx_name_2.ogg...) are preferred; one is picked at random.
+func _pick(sound: String) -> AudioStream:
+	if not _variants.has(sound):
+		var list: Array[AudioStream] = []
+		for i in range(1, 9):
+			var p := "res://audio/%s_%d.ogg" % [sound, i]
+			if ResourceLoader.exists(p):
+				list.append(load(p))
+		if list.is_empty():
+			var s := get_stream(sound)
+			if s:
+				list.append(s)
+		_variants[sound] = list
+	var l: Array = _variants[sound]
+	return null if l.is_empty() else l[randi() % l.size()]
 
 
 func _is_loop(sound: String) -> bool:
@@ -107,7 +160,7 @@ func stop_ambient() -> void:
 func sfx(sound: String, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0.08, limit: float = 0.0) -> void:
 	if _limited(sound, limit):
 		return
-	var s := get_stream("sfx_" + sound)
+	var s := _pick("sfx_" + sound)
 	if s == null:
 		return
 	var p := _pool[_pool_i]
@@ -120,13 +173,14 @@ func sfx(sound: String, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0
 
 ## One-shot at a world position.
 func sfx_at(sound: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0.1, limit: float = 0.0) -> void:
-	if _limited(sound, limit):
+	if _limited(sound, limit) or _active_3d >= MAX_3D:
 		return
-	var s := get_stream("sfx_" + sound)
+	var s := _pick("sfx_" + sound)
 	var scene := get_tree().current_scene
 	if s == null or scene == null:
 		return
 	var p := AudioStreamPlayer3D.new()
+	p.bus = "SFX"
 	p.stream = s
 	p.volume_db = vol_db + linear_to_db(maxf(sfx_volume, 0.001))
 	p.pitch_scale = pitch * (1.0 + randf_range(-rand, rand))
@@ -134,13 +188,17 @@ func sfx_at(sound: String, pos: Vector3, vol_db: float = 0.0, pitch: float = 1.0
 	p.max_distance = 110.0
 	scene.add_child(p)
 	p.global_position = pos
-	p.finished.connect(p.queue_free)
+	_active_3d += 1
+	p.finished.connect(func():
+		_active_3d -= 1
+		p.queue_free())
 	p.play()
 
 
 ## A looping positional sound attached to a node (helicopter rotor, siren...). Starts stopped.
 func loop_on(parent: Node3D, sound: String, vol_db: float = 0.0, unit_size: float = 10.0) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
+	p.bus = "SFX"
 	p.stream = get_stream("sfx_" + sound)
 	p.volume_db = vol_db + linear_to_db(maxf(sfx_volume, 0.001))
 	p.unit_size = unit_size
@@ -152,6 +210,7 @@ func loop_on(parent: Node3D, sound: String, vol_db: float = 0.0, unit_size: floa
 ## A looping non-positional sound owned by `parent` (sizzle, crackle). Starts stopped.
 func loop_2d(parent: Node, sound: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = "SFX"
 	p.stream = get_stream("sfx_" + sound)
 	p.volume_db = -80.0
 	parent.add_child(p)

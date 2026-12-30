@@ -1065,6 +1065,7 @@ func _start_finale() -> void:
 	hud.show_message("ERUPTION!", 3.0)
 	cam.shake = 1.0
 	Audio.sfx("eruption", 3.0, 1.0, 0.0)
+	Audio.duck_music(-9.0, 4.0)
 	var top := terrain.get_height(0.0, 0.0)
 	_fountain = PropFactory.make_eruption()
 	_fountain.position = Vector3(0, top + 1.0, 0)

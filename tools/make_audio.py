@@ -1,5 +1,5 @@
 """
-LavaJava audio generator — synthesizes ALL music, ambience and sound effects from code.
+LEGACY (superseded by tools/music/): LavaJava audio generator — synthesizes ALL music, ambience and sound effects from code.
 Every melody here is original, written in the style of each region's traditional music.
 
 Usage:  python tools/make_audio.py audio
@@ -690,6 +690,10 @@ def sfx_all():
 # ------------------------------------------------------------------ main
 
 def main():
+    if "--legacy" not in sys.argv:
+        print("Superseded by tools/music/compose.py (music) and tools/music/sfx.py (effects).")
+        print("Running this would overwrite the new soundtrack; pass --legacy to force.")
+        return
     out = sys.argv[1] if len(sys.argv) > 1 else "audio"
     os.makedirs(out, exist_ok=True)
     tracks = {
