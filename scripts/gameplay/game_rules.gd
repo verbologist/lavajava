@@ -2,7 +2,8 @@ class_name GameRules
 extends RefCounted
 ## Scoring rules: how much of the world is burned, and when you win.
 
-const WIN_PERCENT := 95.0
+## Reaching this triggers the volcano's finale eruption, which burns everything left.
+const WIN_PERCENT := 85.0
 const PROP_WEIGHT := 0.5
 const GROUND_WEIGHT := 0.5
 

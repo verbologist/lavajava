@@ -18,6 +18,7 @@ var in_water := false
 var is_rock := false
 var auto_drive := false
 var facing := 0.0
+var touching_ice := false  # set each frame by ice blocks we're touching
 
 var _body: Node3D
 var _mat: ShaderMaterial
@@ -33,6 +34,8 @@ var _land_squash := 0.0
 var _t := 0.0
 var _vis_radius := 1.0
 var _rock_amt := 0.0
+var _scare := 0.0
+var _ice_t := 0.0
 
 
 func _ready() -> void:
@@ -131,7 +134,8 @@ func _physics_process(delta: float) -> void:
 
 	# Lava oozes: momentum, plus a constant pull downhill.
 	var n := terrain.get_normal(position.x, position.z)
-	var target := dir * heat.move_speed() + Vector3(n.x, 0.0, n.z) * DOWNHILL_PULL
+	var speed := heat.move_speed() * (0.55 if touching_ice else 1.0)
+	var target := dir * speed + Vector3(n.x, 0.0, n.z) * DOWNHILL_PULL
 	var accel := 9.0 if dir.length() > 0.1 else 3.0
 	var k := 1.0 - exp(-accel * delta)
 	velocity.x = lerpf(velocity.x, target.x, k)
@@ -163,8 +167,12 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		grounded = true
 
-	if heat.tick(delta, in_water):
+	if touching_ice:
+		_ice_t = 0.3
+	_ice_t -= delta
+	if heat.tick(delta, in_water, touching_ice):
 		_become_rock()
+	touching_ice = false
 
 
 func _process(delta: float) -> void:
@@ -191,7 +199,8 @@ func _process(delta: float) -> void:
 
 	# Face.
 	_excite = move_toward(_excite, 0.0, delta * 1.5)
-	var scared := in_water or heat.ratio() < 0.2
+	_scare = move_toward(_scare, 0.0, delta)
+	var scared := in_water or heat.ratio() < 0.2 or _scare > 0.0 or _ice_t > 0.0
 	_blink -= delta
 	var eye_open := 1.0
 	if _blink < 0.0:
@@ -220,7 +229,7 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("rock", _rock_amt)
 	_light.light_energy = (0.6 + heat.ratio() * 2.6) * (1.0 - _rock_amt)
 	_light.omni_range = 6.0 + r * 4.0
-	_steam.emitting = in_water and not is_rock
+	_steam.emitting = (in_water or _ice_t > 0.0) and not is_rock
 	_embers.emitting = grounded and spd > 1.0 and not is_rock
 
 
@@ -229,7 +238,29 @@ func on_burned(fuel: float) -> void:
 	_excite = 1.0
 
 
+## Sudden cooling (ice cube hit, fire hose).
+func hit_cool(amount: float) -> void:
+	if is_rock:
+		return
+	heat.value = maxf(0.0, heat.value - amount)
+	_scare = 0.8
+	if heat.value <= 0.0:
+		_become_rock()
+
+
+## Knock the lava around (bounced off a fire truck).
+func push(v: Vector3) -> void:
+	velocity = v
+	grounded = false
+
+
+func touching_ice_recent() -> bool:
+	return _ice_t > 0.0 or _scare > 0.0
+
+
 func _become_rock() -> void:
+	if is_rock:
+		return
 	is_rock = true
 	turned_to_rock.emit()
 

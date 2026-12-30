@@ -50,7 +50,23 @@ func _test_rules() -> void:
 	check(is_equal_approx(GameRules.burned_percent(0, 100, 0, 100), 0.0), "nothing burned = 0%")
 	check(is_equal_approx(GameRules.burned_percent(100, 100, 100, 100), 100.0), "everything burned = 100%")
 	check(is_equal_approx(GameRules.burned_percent(50, 100, 50, 100), 50.0), "half burned = 50%")
-	check(GameRules.is_win(95.0) and not GameRules.is_win(94.9), "win threshold at 95%")
+	check(GameRules.is_win(85.0) and not GameRules.is_win(84.9), "finale eruption threshold at 85%")
+	_test_levels()
+
+
+func _test_levels() -> void:
+	check(Levels.count() == 5, "there are 5 regions")
+	var keys := ["name", "size", "seed", "palette", "props", "villages", "houses", "house_styles",
+		"villagers", "shirts", "animals", "animal_count", "trucks", "helis", "heli_delay", "ice_blocks", "vineyards", "win"]
+	for i in Levels.count():
+		var d := Levels.get_level(i)
+		var missing := []
+		for k in keys:
+			if not d.has(k):
+				missing.append(k)
+		check(missing.is_empty(), "region %d (%s) has all settings %s" % [i + 1, d.get("name", "?"), str(missing)])
+	var first := Levels.get_level(0)
+	check(first["helis"] <= Levels.get_level(4)["helis"], "difficulty ramps up (more helicopters later)")
 
 
 func _test_burn_mask() -> void:

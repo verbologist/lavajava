@@ -10,11 +10,13 @@ var _burn_label: Label
 var _lives_label: Label
 var _message: Label
 var _msg_time := 0.0
+var _toast: Label
+var _toast_time := 0.0
 
 
-func setup(level_name: String) -> void:
+func setup(level_name: String, index: int = 0, total: int = 1) -> void:
 	var title := _label(30, Color(1.0, 0.88, 0.55))
-	title.text = "LAVAJAVA  ·  " + level_name
+	title.text = "LAVAJAVA  ·  %s   (%d/%d)" % [level_name, index + 1, total]
 	title.position = Vector2(24, 12)
 	add_child(title)
 
@@ -59,8 +61,15 @@ func setup(level_name: String) -> void:
 	_message.visible = false
 	add_child(_message)
 
+	_toast = _label(28, Color(1.0, 0.95, 0.8))
+	_toast.anchor_right = 1.0
+	_toast.offset_top = 150
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.visible = false
+	add_child(_toast)
+
 	var hint := _label(16, Color(1, 1, 1, 0.85))
-	hint.text = "WASD / left stick: ooze    Mouse / right stick: camera    Space / A: hop    Click: capture mouse    Esc: release    R: restart"
+	hint.text = "WASD / left stick: ooze    Mouse / right stick: camera    Space / A: hop    Click: capture mouse    Esc: release    R: restart    M: menu"
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 24
@@ -68,7 +77,21 @@ func setup(level_name: String) -> void:
 	add_child(hint)
 
 
+## Small notification under the HUD (trucks, helicopters, etc.).
+func toast(text: String, duration: float = 3.0) -> void:
+	if _toast.visible and _toast.text == text:
+		_toast_time = duration
+		return
+	_toast.text = text
+	_toast.visible = true
+	_toast_time = duration
+
+
 func _process(delta: float) -> void:
+	if _toast_time > 0.0:
+		_toast_time -= delta
+		if _toast_time <= 0.0:
+			_toast.visible = false
 	if _msg_time > 0.0:
 		_msg_time -= delta
 		if _msg_time <= 0.0:
@@ -83,12 +106,12 @@ func set_heat(ratio: float, cooling: bool) -> void:
 	else:
 		c = Color(1.0, 0.45, 0.05).lerp(Color(1.0, 0.95, 0.55), (ratio - 0.5) * 2.0)
 	_heat_fill.bg_color = c
-	_heat_label.text = "HEAT  %d°" % int(ratio * 100.0) + ("   — SIZZLING! GET OUT OF THE WATER!" if cooling else "")
+	_heat_label.text = "HEAT  %d°" % int(ratio * 100.0) + ("   — SIZZLING! YOU'RE COOLING!" if cooling else "")
 
 
 func set_burned(percent: float) -> void:
 	_burn_bar.value = percent
-	_burn_label.text = "ISLAND BURNED  %d%%" % int(percent)
+	_burn_label.text = "BURNED  %d%%  /  %d%%" % [int(percent), int(GameRules.WIN_PERCENT)]
 
 
 func set_lives(n: int) -> void:

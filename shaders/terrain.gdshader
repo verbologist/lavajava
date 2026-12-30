@@ -4,9 +4,12 @@ uniform sampler2D burn_mask : filter_linear, repeat_disable;
 uniform float world_size = 170.0;
 uniform vec3 sand_color : source_color = vec3(0.94, 0.85, 0.62);
 uniform vec3 grass_color : source_color = vec3(0.38, 0.74, 0.3);
-uniform vec3 grass_dark : source_color = vec3(0.2, 0.52, 0.22);
+uniform vec3 grass_dark_color : source_color = vec3(0.2, 0.52, 0.22);
 uniform vec3 rock_color : source_color = vec3(0.32, 0.25, 0.23);
 uniform vec3 char_color : source_color = vec3(0.07, 0.05, 0.045);
+uniform vec3 snow_color : source_color = vec3(0.95, 0.97, 1.0);
+uniform vec3 dirt_color : source_color = vec3(0.76, 0.6, 0.42);
+uniform float snow_height = 999.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -63,10 +66,11 @@ void fragment() {
 	float n = fbm(world_pos.xz * 0.12);
 
 	// Natural island colors: sand at the shore, lush grass, rocky slopes and summit.
-	vec3 col = mix(grass_dark, grass_color, n);
+	vec3 col = mix(grass_dark_color, grass_color, n);
 	col = mix(sand_color, col, smoothstep(0.7, 1.7, h + n * 0.8));
 	col = mix(col, rock_color, smoothstep(0.28, 0.5, slope + n * 0.12));
 	col = mix(col, rock_color * 0.75, smoothstep(13.0, 19.0, h + n * 3.0));
+	col = mix(col, snow_color, smoothstep(snow_height, snow_height + 3.0, h + n * 4.0) * (1.0 - smoothstep(0.45, 0.7, slope)));
 
 	// Burned ground: charred black with glowing, slowly shifting cracks.
 	// Blurred multi-tap sample so the burn edge is soft and organic, never square.
@@ -81,6 +85,10 @@ void fragment() {
 	float b = smoothstep(0.3, 0.6, burn + (edge_noise - 0.5) * 0.45);
 	float cracks = smoothstep(0.035, 0.0, abs(fbm(world_pos.xz * 0.45 + TIME * 0.015) - 0.5));
 	float front = b * (1.0 - b) * 4.0; // glowing rim at the edge of the burn
+
+	// Village plazas, streets and roads (green channel).
+	float dirt = smoothstep(0.25, 0.6, texture(burn_mask, uv).g + (edge_noise - 0.5) * 0.3);
+	col = mix(col, dirt_color * (0.9 + n * 0.2), dirt);
 
 	ALBEDO = mix(col, char_color, b);
 	float pulse = 0.65 + 0.35 * sin(TIME * 2.0 + world_pos.x * 0.3 + world_pos.z * 0.2);

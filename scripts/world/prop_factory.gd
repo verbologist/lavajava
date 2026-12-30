@@ -5,6 +5,22 @@ extends RefCounted
 
 static var _cache: Dictionary = {}
 
+# kind: [fuel, burn_time, radius, spread_radius, ground_burn, fire_size, fire_height]
+const PARAMS := {
+	"grass": [2.5, 1.6, 0.5, 2.8, 2.5, 0.8, 0.4],
+	"bush": [4.0, 2.5, 1.0, 3.0, 3.0, 1.3, 0.6],
+	"vine": [2.0, 1.6, 0.5, 2.5, 2.2, 0.8, 0.8],
+	"palm": [7.0, 4.0, 0.8, 4.0, 3.5, 1.8, 4.5],
+	"pine": [6.0, 3.5, 1.2, 4.0, 3.5, 1.8, 3.5],
+	"cypress": [5.0, 3.0, 0.8, 3.5, 3.0, 1.5, 4.0],
+	"olive": [5.0, 3.0, 1.3, 3.5, 3.5, 1.6, 2.4],
+	"cherry": [5.0, 3.0, 1.3, 3.5, 3.5, 1.6, 3.0],
+	"jungle": [8.0, 4.0, 1.8, 4.5, 4.0, 2.2, 7.0],
+	"hut": [14.0, 5.0, 2.0, 5.0, 5.0, 2.6, 1.8],
+	"house": [16.0, 6.0, 2.6, 6.0, 6.0, 3.0, 2.5],
+	"station": [30.0, 8.0, 3.8, 7.0, 8.0, 4.0, 3.0],
+}
+
 
 static func _mat(key: String, color: Color, rough: float = 0.85) -> StandardMaterial3D:
 	if _cache.has(key):
@@ -20,16 +36,59 @@ static func burning_material() -> StandardMaterial3D:
 	if _cache.has("burning"):
 		return _cache["burning"]
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.3, 0.08, 0.02)
+	m.albedo_color = Color(0.09, 0.06, 0.05)
+	m.roughness = 0.95
 	m.emission_enabled = true
-	m.emission = Color(1.0, 0.38, 0.05)
-	m.emission_energy_multiplier = 1.1
+	m.emission = Color(1.0, 0.3, 0.04)
+	m.emission_energy_multiplier = 0.12
 	_cache["burning"] = m
 	return m
 
 
 static func charred_material() -> StandardMaterial3D:
 	return _mat("charred", Color(0.06, 0.05, 0.045), 1.0)
+
+
+static func glass_material() -> StandardMaterial3D:
+	if _cache.has("glass"):
+		return _cache["glass"]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.55, 0.8, 0.95)
+	m.roughness = 0.08
+	m.metallic = 0.3
+	m.emission_enabled = true
+	m.emission = Color(0.15, 0.22, 0.3)
+	_cache["glass"] = m
+	return m
+
+
+static func ice_material() -> StandardMaterial3D:
+	if _cache.has("ice"):
+		return _cache["ice"]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.72, 0.9, 1.0, 0.78)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.04
+	m.metallic_specular = 0.9
+	m.rim_enabled = true
+	m.rim = 0.8
+	m.rim_tint = 0.2
+	m.emission_enabled = true
+	m.emission = Color(0.12, 0.25, 0.38)
+	_cache["ice"] = m
+	return m
+
+
+static func emissive(key: String, color: Color, energy: float) -> StandardMaterial3D:
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	_cache[key] = m
+	return m
 
 
 ## parts: Array of [Mesh, Transform3D, Material]. Merges into one mesh, one surface per material.
@@ -53,6 +112,10 @@ static func _merge(parts: Array) -> ArrayMesh:
 	return am
 
 
+static func merge(parts: Array) -> ArrayMesh:
+	return _merge(parts)
+
+
 static func _sphere(r: float, segs: int = 16, rings: int = 8) -> SphereMesh:
 	var s := SphereMesh.new()
 	s.radius = r
@@ -70,6 +133,16 @@ static func _cone(bottom: float, height: float, top: float = 0.0, segs: int = 8)
 	c.radial_segments = segs
 	c.rings = 1
 	return c
+
+
+static func _t(pos: Vector3, scl: Vector3 = Vector3.ONE) -> Transform3D:
+	return Transform3D(Basis.from_scale(scl), pos)
+
+
+static func box(size: Vector3, pos: Vector3, mat: Material) -> Array:
+	var b := BoxMesh.new()
+	b.size = size
+	return [b, _t(pos), mat]
 
 
 # ---------------------------------------------------------------- palms
@@ -90,10 +163,9 @@ static func _palm_meshes(variant: int) -> Array:
 	var segs := 4
 	var seg_h := height / segs
 	var pos := Vector3.ZERO
-	var basis := Basis()
 	for i in segs:
 		var cyl := _cone(lerpf(0.3, 0.19, float(i) / segs), seg_h * 1.1, lerpf(0.27, 0.16, float(i + 1) / segs), 10)
-		basis = Basis(Vector3(0, 0, 1), -lean * float(i + 1) / segs)
+		var basis := Basis(Vector3(0, 0, 1), -lean * float(i + 1) / segs)
 		var center := pos + basis.y * seg_h * 0.5
 		trunk_parts.append([cyl, Transform3D(basis, center), trunk_mat])
 		pos += basis.y * seg_h
@@ -110,9 +182,73 @@ static func _palm_meshes(variant: int) -> Array:
 	var nut := _sphere(0.17, 10, 5)
 	for j in 3:
 		var a := j * TAU / 3.0
-		parts.append([nut, Transform3D(Basis(), pos + Vector3(cos(a) * 0.22, -0.2, sin(a) * 0.22)), nut_mat])
+		parts.append([nut, _t(pos + Vector3(cos(a) * 0.22, -0.2, sin(a) * 0.22)), nut_mat])
 
 	var result := [_merge(parts), _merge(trunk_parts)]
+	_cache[key] = result
+	return result
+
+
+# ---------------------------------------------------------------- other trees
+
+static func _tree_meshes(kind: String, variant: int) -> Array:
+	var key := "tree_%s_%d" % [kind, variant]
+	if _cache.has(key):
+		return _cache[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var bark := _mat("bark", Color(0.42, 0.3, 0.2))
+	var trunk_parts := []
+	var crown := []
+	match kind:
+		"pine":
+			var h := rng.randf_range(5.0, 7.5)
+			var green := _mat("pine", Color(0.12, 0.38, 0.22), 0.8)
+			trunk_parts.append([_cone(0.3, h * 0.5, 0.18, 8), _t(Vector3(0, h * 0.25, 0)), bark])
+			for i in 3:
+				var r := lerpf(2.0, 0.95, i / 2.0)
+				var ch := h * 0.42
+				crown.append([_cone(r, ch, 0.0, 14), _t(Vector3(0, h * (0.22 + i * 0.2) + ch * 0.5, 0)), green])
+		"cypress":
+			var h := rng.randf_range(6.0, 8.5)
+			var green := _mat("cypress", Color(0.13, 0.33, 0.17), 0.8)
+			trunk_parts.append([_cone(0.2, 1.4, 0.16, 8), _t(Vector3(0, 0.7, 0)), bark])
+			crown.append([_sphere(0.5, 14, 10), _t(Vector3(0, 1.0 + (h - 1.0) * 0.5, 0), Vector3(1.6, h - 1.0, 1.6)), green])
+		"olive":
+			var silver := _mat("olive", Color(0.47, 0.56, 0.36), 0.85)
+			trunk_parts.append([_cone(0.32, 2.0, 0.22, 8), Transform3D(Basis(Vector3(0, 0, 1), 0.15), Vector3(-0.15, 1.0, 0)), bark])
+			crown.append([_sphere(1.25), _t(Vector3(-0.2, 2.6, 0)), silver])
+			crown.append([_sphere(1.0), _t(Vector3(0.8, 2.3, 0.3)), silver])
+			crown.append([_sphere(0.9), _t(Vector3(-0.8, 2.4, -0.5)), silver])
+		"cherry":
+			var pink := _mat("blossom_a", Color(1.0, 0.72, 0.83), 0.7)
+			var pink2 := _mat("blossom_b", Color(0.97, 0.58, 0.74), 0.7)
+			var dark := _mat("bark_dark", Color(0.32, 0.2, 0.17))
+			trunk_parts.append([_cone(0.28, 2.6, 0.2, 8), _t(Vector3(0, 1.3, 0)), dark])
+			crown.append([_sphere(1.3), _t(Vector3(0, 3.4, 0)), pink])
+			crown.append([_sphere(1.0), _t(Vector3(1.1, 3.0, 0.4)), pink2])
+			crown.append([_sphere(1.0), _t(Vector3(-1.0, 3.1, -0.3)), pink2])
+			crown.append([_sphere(0.9), _t(Vector3(0.2, 3.2, -1.1)), pink])
+		"jungle":
+			var h := rng.randf_range(7.5, 10.0)
+			var dark := _mat("jungle", Color(0.1, 0.4, 0.15), 0.8)
+			var light := _mat("jungle_light", Color(0.2, 0.55, 0.2), 0.8)
+			trunk_parts.append([_cone(0.45, h, 0.3, 10), _t(Vector3(0, h * 0.5, 0)), bark])
+			crown.append([_sphere(1.9), _t(Vector3(0, h + 0.3, 0), Vector3(1, 0.6, 1)), dark])
+			crown.append([_sphere(1.6), _t(Vector3(1.5, h - 0.3, 0.4), Vector3(1, 0.6, 1)), light])
+			crown.append([_sphere(1.6), _t(Vector3(-1.4, h - 0.2, -0.6), Vector3(1, 0.6, 1)), dark])
+			crown.append([_sphere(1.4), _t(Vector3(0.3, h - 0.4, -1.5), Vector3(1, 0.6, 1)), light])
+			for i in 3:
+				var a := i * TAU / 3.0 + 0.4
+				crown.append([_cone(0.05, 2.6, 0.05, 4), _t(Vector3(cos(a) * 1.3, h - 1.6, sin(a) * 1.3)), light])
+		_: # "vine": grapevine for vineyard rows
+			var leaf := _mat("vine_leaf", Color(0.45, 0.7, 0.28), 0.8)
+			var grape := _mat("grape", Color(0.42, 0.14, 0.48), 0.4)
+			trunk_parts.append([_cone(0.05, 1.5, 0.05, 6), _t(Vector3(0, 0.75, 0)), bark])
+			crown.append([_sphere(0.5), _t(Vector3(0, 1.0, 0), Vector3(1.5, 1.0, 0.7)), leaf])
+			for i in 3:
+				crown.append([_sphere(0.12, 8, 4), _t(Vector3(-0.35 + i * 0.35, 0.7, -0.3)), grape])
+	var result := [_merge(trunk_parts + crown), _merge(trunk_parts)]
 	_cache[key] = result
 	return result
 
@@ -138,8 +274,8 @@ static func _grass_mesh(variant: int) -> ArrayMesh:
 		var petal := _mat("flower_pink", Color(1.0, 0.45, 0.7), 0.6)
 		var yellow := _mat("flower_yellow", Color(1.0, 0.85, 0.2), 0.6)
 		var f := _sphere(0.12, 10, 5)
-		parts.append([f, Transform3D(Basis(), Vector3(0.15, 0.85, 0.05)), petal])
-		parts.append([f, Transform3D(Basis(), Vector3(-0.12, 0.7, -0.1)), yellow])
+		parts.append([f, _t(Vector3(0.15, 0.85, 0.05)), petal])
+		parts.append([f, _t(Vector3(-0.12, 0.7, -0.1)), yellow])
 	var m := _merge(parts)
 	_cache[key] = m
 	return m
@@ -151,16 +287,16 @@ static func _bush_mesh(variant: int) -> ArrayMesh:
 		return _cache[key]
 	var leaf := _mat("bush", Color(0.15, 0.5, 0.22), 0.75)
 	var parts := [
-		[_sphere(0.75), Transform3D(Basis.from_scale(Vector3(1, 0.8, 1)), Vector3(0, 0.55, 0)), leaf],
-		[_sphere(0.55), Transform3D(Basis(), Vector3(0.6, 0.45, 0.2)), leaf],
-		[_sphere(0.5), Transform3D(Basis(), Vector3(-0.5, 0.4, -0.3)), leaf],
+		[_sphere(0.75), _t(Vector3(0, 0.55, 0), Vector3(1, 0.8, 1)), leaf],
+		[_sphere(0.55), _t(Vector3(0.6, 0.45, 0.2)), leaf],
+		[_sphere(0.5), _t(Vector3(-0.5, 0.4, -0.3)), leaf],
 	]
 	if variant == 1:
 		var hibiscus := _mat("hibiscus", Color(0.95, 0.15, 0.2), 0.5)
 		var f := _sphere(0.13, 10, 5)
-		parts.append([f, Transform3D(Basis(), Vector3(0.3, 1.05, 0.4)), hibiscus])
-		parts.append([f, Transform3D(Basis(), Vector3(-0.55, 0.8, 0.1)), hibiscus])
-		parts.append([f, Transform3D(Basis(), Vector3(0.85, 0.7, -0.1)), hibiscus])
+		parts.append([f, _t(Vector3(0.3, 1.05, 0.4)), hibiscus])
+		parts.append([f, _t(Vector3(-0.55, 0.8, 0.1)), hibiscus])
+		parts.append([f, _t(Vector3(0.85, 0.7, -0.1)), hibiscus])
 	var m := _merge(parts)
 	_cache[key] = m
 	return m
@@ -173,19 +309,120 @@ static func _hut_mesh() -> ArrayMesh:
 	var roof := _mat("hut_roof", Color(0.88, 0.74, 0.36))
 	var door := _mat("hut_door", Color(0.3, 0.18, 0.1))
 	var parts := [
-		[_cone(1.5, 1.9, 1.5, 14), Transform3D(Basis(), Vector3(0, 0.95, 0)), wall],
-		[_cone(2.3, 1.8, 0.05, 14), Transform3D(Basis(), Vector3(0, 2.7, 0)), roof],
+		[_cone(1.5, 1.9, 1.5, 14), _t(Vector3(0, 0.95, 0)), wall],
+		[_cone(2.3, 1.8, 0.05, 14), _t(Vector3(0, 2.7, 0)), roof],
+		box(Vector3(0.7, 1.2, 0.2), Vector3(0, 0.6, -1.45), door),
 	]
-	var door_mesh := BoxMesh.new()
-	door_mesh.size = Vector3(0.7, 1.2, 0.2)
-	parts.append([door_mesh, Transform3D(Basis(), Vector3(0, 0.6, -1.45)), door])
 	var m := _merge(parts)
 	_cache["hut"] = m
 	return m
 
 
+# ---------------------------------------------------------------- village buildings
+
+static func _house_mesh(style: String, variant: int) -> ArrayMesh:
+	var key := "house_%s_%d" % [style, variant]
+	if _cache.has(key):
+		return _cache[key]
+	var door := _mat("door", Color(0.32, 0.2, 0.12))
+	var glass := glass_material()
+	var parts := []
+	var w := 4.0
+	var h := 2.6
+	var d := 3.6
+	var roof_h := 1.6
+	var base := 0.0
+	var floors := 1
+	var wall_c := Color.WHITE
+	var roof_c := Color.GRAY
+	match style:
+		"nordic":
+			wall_c = [Color(0.75, 0.14, 0.12), Color(0.96, 0.76, 0.25), Color(0.24, 0.45, 0.72), Color(0.93, 0.93, 0.9)][variant]
+			roof_c = Color(0.2, 0.22, 0.26)
+			w = 3.6; h = 3.0; d = 4.6; roof_h = 2.5
+		"italian":
+			wall_c = [Color(0.96, 0.89, 0.72), Color(0.92, 0.66, 0.36), Color(0.96, 0.72, 0.66), Color(0.95, 0.8, 0.55)][variant]
+			roof_c = Color(0.78, 0.34, 0.2)
+			w = 5.0; h = 2.8; d = 4.4; roof_h = 1.1
+			if variant % 2 == 1:
+				floors = 2
+		"japanese":
+			wall_c = Color(0.93, 0.9, 0.83)
+			roof_c = [Color(0.22, 0.24, 0.3), Color(0.3, 0.2, 0.18), Color(0.22, 0.24, 0.3), Color(0.25, 0.3, 0.28)][variant]
+			w = 4.6; h = 2.4; d = 4.0; roof_h = 1.3
+		"stilt":
+			wall_c = [Color(0.62, 0.44, 0.26), Color(0.55, 0.38, 0.22), Color(0.68, 0.5, 0.3), Color(0.6, 0.42, 0.28)][variant]
+			roof_c = Color(0.72, 0.56, 0.3)
+			base = 1.5; w = 4.0; h = 2.3; d = 3.6; roof_h = 2.3
+		_: # cottage
+			wall_c = [Color(0.3, 0.72, 0.7), Color(0.96, 0.55, 0.45), Color(0.98, 0.82, 0.4), Color(0.6, 0.8, 0.45)][variant]
+			roof_c = Color(0.86, 0.72, 0.38)
+			roof_h = 1.9
+	var wall := _mat("wall_" + wall_c.to_html(), wall_c)
+	var roof := _mat("roof_" + roof_c.to_html(), roof_c)
+	var total_h := h * floors
+
+	if base > 0.0:
+		var post := _cone(0.15, base + 0.2, 0.15, 8)
+		var wood := _mat("stilt_wood", wall_c.darkened(0.3))
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				parts.append([post, _t(Vector3(sx * (w * 0.5 - 0.3), base * 0.5, sz * (d * 0.5 - 0.3))), wood])
+		parts.append(box(Vector3(w + 0.8, 0.2, d + 0.8), Vector3(0, base, 0), wood))
+
+	parts.append(box(Vector3(w, total_h, d), Vector3(0, base + total_h * 0.5, 0), wall))
+	var prism := PrismMesh.new()
+	prism.size = Vector3(w + 0.7, roof_h, d + 0.7)
+	parts.append([prism, _t(Vector3(0, base + total_h + roof_h * 0.5, 0)), roof])
+
+	if style == "japanese":
+		parts.append(box(Vector3(w + 1.4, 0.18, d + 1.4), Vector3(0, base + h + 0.05, 0), roof))
+		if variant % 2 == 1:
+			var top_y := base + h + roof_h * 0.6
+			parts.append(box(Vector3(w * 0.55, 1.1, d * 0.55), Vector3(0, top_y + 0.55, 0), wall))
+			var p2 := PrismMesh.new()
+			p2.size = Vector3(w * 0.55 + 1.0, 1.0, d * 0.55 + 1.0)
+			parts.append([p2, _t(Vector3(0, top_y + 1.6, 0)), roof])
+
+	parts.append(box(Vector3(0.9, 1.7, 0.12), Vector3(0, base + 0.85, -d * 0.5 - 0.04), door))
+	for f in floors:
+		var wy := base + f * h + h * 0.6
+		for side in [-1.0, 1.0]:
+			parts.append(box(Vector3(0.75, 0.75, 0.1), Vector3(side * w * 0.3, wy, -d * 0.5 - 0.04), glass))
+			parts.append(box(Vector3(0.1, 0.75, 0.75), Vector3(side * (w * 0.5 + 0.04), wy, 0), glass))
+	if style == "nordic" or (style == "italian" and variant == 0):
+		parts.append(box(Vector3(0.5, 1.4, 0.5), Vector3(w * 0.25, base + total_h + roof_h * 0.6, d * 0.2), _mat("chimney", Color(0.45, 0.4, 0.38))))
+	var m := _merge(parts)
+	_cache[key] = m
+	return m
+
+
+static func _station_mesh() -> ArrayMesh:
+	if _cache.has("station"):
+		return _cache["station"]
+	var red := _mat("station_red", Color(0.82, 0.12, 0.1), 0.6)
+	var white := _mat("trim", Color(0.95, 0.95, 0.92))
+	var door := _mat("garage", Color(0.85, 0.85, 0.88), 0.4)
+	var slab := _mat("slab", Color(0.35, 0.35, 0.38))
+	var parts := [
+		box(Vector3(7.5, 4.2, 6.5), Vector3(0, 2.1, 0), red),
+		box(Vector3(7.9, 0.35, 6.9), Vector3(0, 4.35, 0), slab),
+		box(Vector3(7.55, 0.35, 6.55), Vector3(0, 3.4, 0), white),
+		box(Vector3(2.6, 3.0, 0.12), Vector3(-1.7, 1.5, -3.3), door),
+		box(Vector3(2.6, 3.0, 0.12), Vector3(1.7, 1.5, -3.3), door),
+		box(Vector3(3.0, 0.6, 0.1), Vector3(0, 3.85, -3.32), white),
+		box(Vector3(1.4, 2.4, 1.4), Vector3(2.8, 5.6, 2.2), red),
+	]
+	var p := PrismMesh.new()
+	p.size = Vector3(1.8, 1.0, 1.8)
+	parts.append([p, _t(Vector3(2.8, 7.3, 2.2)), slab])
+	var m := _merge(parts)
+	_cache["station"] = m
+	return m
+
+
 ## Creates a configured Flammable prop of the given kind.
-static func make(kind: String, rng: RandomNumberGenerator) -> Flammable:
+static func make(kind: String, rng: RandomNumberGenerator, style: String = "") -> Flammable:
 	var p := Flammable.new()
 	p.kind = kind
 	var mi := MeshInstance3D.new()
@@ -194,40 +431,31 @@ static func make(kind: String, rng: RandomNumberGenerator) -> Flammable:
 			var pm: Array = _palm_meshes(rng.randi_range(0, 2))
 			mi.mesh = pm[0]
 			p.charred_mesh = pm[1]
-			p.fuel = 7.0
-			p.burn_time = 4.0
-			p.radius = 0.8
-			p.spread_radius = 4.0
-			p.ground_burn = 3.5
-			p.fire_size = 1.8
-			p.fire_height = 4.5
 		"bush":
 			mi.mesh = _bush_mesh(rng.randi_range(0, 1))
-			p.fuel = 4.0
-			p.burn_time = 2.5
-			p.radius = 1.0
-			p.spread_radius = 3.0
-			p.ground_burn = 3.0
-			p.fire_size = 1.3
-			p.fire_height = 0.6
+		"grass":
+			mi.mesh = _grass_mesh(rng.randi_range(0, 1))
 		"hut":
 			mi.mesh = _hut_mesh()
-			p.fuel = 14.0
-			p.burn_time = 5.0
-			p.radius = 2.0
-			p.spread_radius = 5.0
-			p.ground_burn = 5.0
-			p.fire_size = 2.6
-			p.fire_height = 1.8
+		"house":
+			if style == "hut":
+				mi.mesh = _hut_mesh()
+			else:
+				mi.mesh = _house_mesh(style, rng.randi_range(0, 3))
+		"station":
+			mi.mesh = _station_mesh()
 		_:
-			mi.mesh = _grass_mesh(rng.randi_range(0, 1))
-			p.fuel = 2.5
-			p.burn_time = 1.6
-			p.radius = 0.5
-			p.spread_radius = 2.8
-			p.ground_burn = 2.5
-			p.fire_size = 0.8
-			p.fire_height = 0.4
+			var tm: Array = _tree_meshes(kind, rng.randi_range(0, 2))
+			mi.mesh = tm[0]
+			p.charred_mesh = tm[1]
+	var prm: Array = PARAMS.get(kind, PARAMS["bush"])
+	p.fuel = prm[0]
+	p.burn_time = prm[1]
+	p.radius = prm[2]
+	p.spread_radius = prm[3]
+	p.ground_burn = prm[4]
+	p.fire_size = prm[5]
+	p.fire_height = prm[6]
 	p.mesh = mi
 	p.add_child(mi)
 	return p
@@ -266,7 +494,6 @@ static func _particle_quad(key: String, additive: bool, brightness: float) -> Qu
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = _soft_dot()
 	m.albedo_color = Color(brightness, brightness, brightness, 1.0)
-	m.no_depth_test = false
 	q.material = m
 	_cache[key] = q
 	return q
@@ -287,6 +514,16 @@ static func _shrink_curve() -> Curve:
 	c.add_point(Vector2(0.25, 1.0))
 	c.add_point(Vector2(1.0, 0.1))
 	_cache["shrink_curve"] = c
+	return c
+
+
+static func _grow_curve() -> Curve:
+	if _cache.has("grow_curve"):
+		return _cache["grow_curve"]
+	var c := Curve.new()
+	c.add_point(Vector2(0.0, 0.3))
+	c.add_point(Vector2(1.0, 1.0))
+	_cache["grow_curve"] = c
 	return c
 
 
@@ -349,6 +586,44 @@ static func make_steam() -> CPUParticles3D:
 	p.color_ramp = _ramp(
 		[Color(1, 1, 1, 0.0), Color(0.95, 0.97, 1.0, 0.7), Color(1, 1, 1, 0.0)],
 		[0.0, 0.15, 1.0])
+	return p
+
+
+## A quick one-shot puff of grey smoke (comic "hot foot", landing dust).
+static func make_puff() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 14
+	p.lifetime = 1.0
+	p.mesh = _particle_quad("smoke_quad", false, 1.0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.5
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.gravity = Vector3(0, 1.0, 0)
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 3.5
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	p.scale_amount_curve = _grow_curve()
+	p.color_ramp = _ramp([Color(0.35, 0.33, 0.32, 0.8), Color(0.5, 0.5, 0.5, 0.0)], [0.0, 1.0])
+	return p
+
+
+static func make_water_spray() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 90
+	p.lifetime = 1.3
+	p.emitting = false
+	p.mesh = _particle_quad("water_quad", false, 1.0)
+	p.direction = Vector3(0, 0, -1)
+	p.spread = 3.5
+	p.gravity = Vector3(0, -9.8, 0)
+	p.initial_velocity_min = 15.0
+	p.initial_velocity_max = 16.0
+	p.scale_amount_min = 0.3
+	p.scale_amount_max = 0.6
+	p.scale_amount_curve = _grow_curve()
+	p.color_ramp = _ramp([Color(0.8, 0.92, 1.0, 0.95), Color(0.6, 0.85, 1.0, 0.6), Color(0.9, 0.95, 1.0, 0.0)], [0.0, 0.6, 1.0])
 	return p
 
 

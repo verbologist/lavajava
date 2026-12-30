@@ -13,7 +13,9 @@ static func ensure() -> void:
 	_action("look_right", [], [], [[JOY_AXIS_RIGHT_X, 1.0]])
 	_action("look_up", [], [], [[JOY_AXIS_RIGHT_Y, -1.0]])
 	_action("look_down", [], [], [[JOY_AXIS_RIGHT_Y, 1.0]])
-	_action("restart", [KEY_ENTER, KEY_R], [JOY_BUTTON_START], [])
+	_action("restart", [KEY_R], [], [])
+	_action("confirm", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_START], [])
+	_action("menu", [KEY_M], [JOY_BUTTON_BACK], [])
 	_action("screenshot", [KEY_F12], [], [])
 
 

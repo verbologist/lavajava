@@ -12,6 +12,7 @@ const WATER_LEVEL := 0.0
 @export var crater_radius: float = 7.0
 @export var crater_depth: float = 5.0
 @export var lake_count: int = 2
+@export var lake_radius: Vector2 = Vector2(8.0, 11.0)
 
 var heights := PackedFloat32Array()
 var mesh_instance: MeshInstance3D
@@ -34,8 +35,8 @@ func generate(burn_texture: Texture2D) -> void:
 	_lakes.clear()
 	for i in lake_count:
 		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(30.0, 44.0)
-		_lakes.append(Vector3(cos(ang) * dist, sin(ang) * dist, rng.randf_range(8.0, 11.0)))
+		var dist := rng.randf_range(maxf(volcano_radius * 0.75, size * 0.17), size * 0.3)
+		_lakes.append(Vector3(cos(ang) * dist, sin(ang) * dist, rng.randf_range(lake_radius.x, lake_radius.y)))
 
 	var n := resolution + 1
 	heights.resize(n * n)
@@ -132,6 +133,15 @@ func _build_mesh(burn_texture: Texture2D) -> void:
 	material.set_shader_parameter("burn_mask", burn_texture)
 	material.set_shader_parameter("world_size", size)
 	mesh_instance.mesh = am
+
+
+## Sets the regional ground colors (sand, grass, rock, snow, dirt) on the terrain shader.
+func apply_palette(p: Dictionary) -> void:
+	for key in ["sand", "grass", "grass_dark", "rock", "snow", "dirt"]:
+		if p.has(key):
+			material.set_shader_parameter(key + "_color", p[key] as Color)
+	if p.has("snow_height"):
+		material.set_shader_parameter("snow_height", p["snow_height"])
 
 
 ## Bilinear height at a world position.
