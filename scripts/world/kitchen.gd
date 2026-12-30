@@ -17,22 +17,27 @@ var _fade: ColorRect
 var _mode := ""
 var _t := 0.0
 var _from := Transform3D()
-var _steam: CPUParticles3D
-var _stream: CPUParticles3D
 var _brew_snd: AudioStreamPlayer3D
 var _skip := false
 var _switched := false
 var _dinged := false
 
 const INTRO_LEN := 4.4
-const OUTRO_LEN := 7.0
 
 
 func _ready() -> void:
 	build_room(self, 44.0)
 	machine = CoffeeMachines.make(machine_kind, terrain, data)
 	add_child(machine)
+	apply_timeline(machine.get_meta("timeline"), 0.0)   # the cold "before" state
+	var probe := ReflectionProbe.new()   # real reflections in the steel and glass
+	probe.size = Vector3(60, 36, 30)
+	probe.position = Vector3(0, 10, 0)
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.interior = true
+	add_child(probe)
 	cam = Camera3D.new()
+	cam.attributes = photo_attributes()
 	cam.fov = 55.0
 	cam.environment = kitchen_environment()  # warm indoor light, not the island's sky and fog
 	add_child(cam)
@@ -44,24 +49,6 @@ func _ready() -> void:
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_fade)
-	_steam = PropFactory.make_steam()
-	_steam.amount = 40
-	_steam.emission_sphere_radius = 0.8
-	add_child(_steam)
-	_stream = CPUParticles3D.new()
-	_stream.amount = 120
-	_stream.lifetime = 0.8
-	_stream.mesh = PropFactory._particle_quad("coffee_drop", false, 1.0)
-	_stream.direction = Vector3.DOWN
-	_stream.spread = 2.0
-	_stream.gravity = Vector3(0, -18, 0)
-	_stream.initial_velocity_min = 1.0
-	_stream.initial_velocity_max = 2.0
-	_stream.scale_amount_min = 0.25
-	_stream.scale_amount_max = 0.45
-	_stream.color_ramp = PropFactory._ramp([Color(0.35, 0.18, 0.08, 1.0), Color(0.25, 0.12, 0.05, 0.9)], [0.0, 1.0])
-	_stream.emitting = false
-	add_child(_stream)
 	_brew_snd = Audio.loop_on(self, "brew_loop", 4.0, 20.0)
 	set_process(false)
 
@@ -78,7 +65,24 @@ static func kitchen_environment() -> Environment:
 	env.glow_intensity = 0.5
 	env.glow_hdr_threshold = 1.3
 	env.ssao_enabled = true
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	# a little haze in the air so the window sun makes visible beams
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.006
+	env.volumetric_fog_albedo = Color(1.0, 0.95, 0.88)
+	env.volumetric_fog_length = 80.0
 	return env
+
+
+## Photographic depth of field: the counter is sharp, the back wall softly blurred.
+static func photo_attributes() -> CameraAttributesPractical:
+	var a := CameraAttributesPractical.new()
+	a.dof_blur_far_enabled = true
+	a.dof_blur_far_distance = 34.0
+	a.dof_blur_far_transition = 18.0
+	a.dof_blur_amount = 0.06
+	return a
 
 
 ## Warm kitchen: counter, tiled back wall, window light, hanging lamp.
@@ -152,6 +156,7 @@ static func build_room(parent: Node3D, width: float) -> void:
 	sun.spot_range = 70.0
 	sun.spot_angle = 38.0
 	sun.shadow_enabled = true
+	sun.light_volumetric_fog_energy = 4.0
 	sun.position = Vector3(-width * 0.25, 24.0, -6.0)
 	parent.add_child(sun)
 	sun.look_at_from_position(sun.position, Vector3(width * 0.05, 0.0, 3.0), Vector3.UP)
@@ -232,58 +237,70 @@ func _intro(_delta: float) -> void:
 
 
 func _outro(delta: float) -> void:
-	# 0-0.5 fade to white, cut to the kitchen; then brew for a few seconds
+	# 0-0.5 fade to white, cut to the kitchen; then the machine brews for real
 	if _t < 0.5:
 		_fade.color.a = _t / 0.5
 		return
+	var focus: Vector3 = _world(machine.get_meta("focus"))
 	if not _switched:
 		_switched = true
 		cam.current = true
-		var cup: Vector3 = _world(machine.get_meta("cup"))
-		cam.global_transform = _look(cup + Vector3(6, 4, 19), cup + Vector3(0, -1.0, 0))
+		cam.global_transform = _look(focus + Vector3(6, 2.5, 17), focus)
 		CoffeeMachines.char_diorama(machine.get_meta("diorama"))
-		var dsteam: CPUParticles3D = machine.get_meta("diorama").get_meta("steam")
-		dsteam.amount = 40
-		_steam.global_position = _world(machine.get_meta("spout")) + Vector3(0, 1.0, 0)
-		_steam.emitting = true
-		if machine_kind in ["drip", "espresso", "carafe"]:
-			_stream.global_position = _world(machine.get_meta("spout"))
-			# fall only as far as the cup: t = sqrt(2d / g)
-			var drop: float = machine.get_meta("spout").y - machine.get_meta("cup").y + 0.6
-			_stream.lifetime = clampf(sqrt(2.0 * maxf(drop, 0.5) / 18.0), 0.2, 1.2)
-			_stream.emitting = true
 		_brew_snd.play()
 	_fade.color.a = maxf(0.0, _fade.color.a - delta * 2.0)
-	var k := clampf((_t - 0.8) / 4.5, 0.0, 1.0)
-	var fill: MeshInstance3D = machine.get_meta("fill")
-	var cup2: Vector3 = _world(machine.get_meta("cup"))
-	match machine_kind:
-		"iced":
-			# The frozen coffee thaws into a hot, steaming cup.
-			var ice: Node3D = machine.get_meta("ice")
-			for c in ice.get_children():
-				c.scale = Vector3.ONE * maxf(0.01, 1.0 - k * 1.2)
-			var fm := fill.material_override as StandardMaterial3D
-			fm.albedo_color = Color(0.55, 0.38, 0.26).lerp(CoffeeMachines.COFFEE, k)
-			_steam.global_position = cup2 + Vector3(0, 3.0, 0)
-		"siphon":
-			# Water is pushed up from the globe and brews in the upper chamber.
-			var water: MeshInstance3D = machine.get_meta("water")
-			water.get_parent().scale = Vector3(1, maxf(0.05, 1.0 - k), 1)
-			fill.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
-		"espresso":
-			fill.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
-			var fill2: MeshInstance3D = machine.get_meta("fill2")
-			fill2.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
-		_:
-			fill.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
-	cam.global_transform = _look(cam.global_position.lerp(cup2 + Vector3(3, 2.5, 13), delta * 0.4), cup2 + Vector3(0, 0.5, 0))
-	if k >= 1.0 and not _dinged:
+	var length: float = machine.get_meta("length")
+	var bt := _t - 0.5
+	apply_timeline(machine.get_meta("timeline"), bt)
+	# a slow product-shot dolly across the front of the machine
+	var u := clampf(bt / length, 0.0, 1.0)
+	var want := focus + Vector3(lerpf(6.0, -3.5, u), lerpf(2.5, 1.0, u), lerpf(17.0, 13.0, u))
+	cam.global_transform = _look(cam.global_position.lerp(want, delta * 1.5), focus)
+	if bt >= length and not _dinged:
 		_dinged = true
-		_stream.emitting = false
 		Audio.sfx("discover", 0.0, 1.0, 0.0)
-	if _t >= OUTRO_LEN:
+	if bt >= length + 1.8:
 		_brew_snd.stop()
 		_mode = ""
 		set_process(false)
 		outro_done.emit()
+
+
+## Advance a machine's brewing timeline to time t. Steps are applied in start order;
+## a step that hasn't started yet only sets its "from" value if nothing earlier owns
+## that target, so chained steps (rise, then fall) hand over cleanly.
+static func apply_timeline(tl: Array, t: float) -> void:
+	var ordered := tl.duplicate()
+	ordered.sort_custom(func(a, b): return a["t0"] < b["t0"])
+	var owned := {}
+	for st in ordered:
+		var target = st.get("node", st.get("mat"))
+		var key := "%s:%d" % [st["k"], target.get_instance_id()]
+		var started: bool = t >= st["t0"]
+		if not started and owned.has(key):
+			continue
+		owned[key] = true
+		var span: float = maxf(st["t1"] - st["t0"], 0.0001)
+		var k := clampf((t - st["t0"]) / span, 0.0, 1.0)
+		k = k * k * (3.0 - 2.0 * k)
+		match st["k"]:
+			"level":
+				var n: Node3D = st["node"]
+				n.scale.y = maxf(lerpf(st["from"], st["to"], k), 0.001)
+			"scale":
+				var n2: Node3D = st["node"]
+				n2.scale = Vector3.ONE * maxf(lerpf(st["from"], st["to"], k), 0.001)
+			"rot":
+				var n3: Node3D = st["node"]
+				n3.rotation.z = lerpf(st["from"], st["to"], k)
+			"color":
+				var mt: StandardMaterial3D = st["mat"]
+				mt.albedo_color = (st["from"] as Color).lerp(st["to"], k)
+			"light":
+				var l: Light3D = st["node"]
+				l.light_energy = lerpf(st["from"], st["to"], k)
+			"emit":
+				var p: CPUParticles3D = st["node"]
+				var on: bool = t >= st["t0"] and t < st["t1"]
+				if p.emitting != on:
+					p.emitting = on

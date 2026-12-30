@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8j8ncw2brlmp"
-path="res://.godot/imported/download2.jpg-ed732fce14658e039025753e8a48660d.ctex"
+uid="uid://djkaeudlgy1km"
+path="res://.godot/imported/lavajava_logo.png-a9df4e6ab1aafce166f60341bfa1092b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/images/download2.jpg"
-dest_files=["res://.godot/imported/download2.jpg-ed732fce14658e039025753e8a48660d.ctex"]
+source_file="res://assets/brand/lavajava_logo.png"
+dest_files=["res://.godot/imported/lavajava_logo.png-a9df4e6ab1aafce166f60341bfa1092b.ctex"]
 
 [params]
 

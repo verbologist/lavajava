@@ -137,7 +137,7 @@ static func all() -> Array:
 			"ice_blocks": 0, "vineyards": 0,
 			"win": "THE WHOLE WORLD IS BURNED!",
 			"region": "indonesia",
-			"coffee": "Kopi from Java", "machine": "carafe", "par": 600.0,
+			"coffee": "Kopi from Java", "machine": "percolator", "par": 600.0,
 			"landmarks": ["rice_terraces", "gamelan", "batik", "satay", "wayang", "rafflesia", "rafflesia"],
 		},
 	]

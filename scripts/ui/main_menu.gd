@@ -1,5 +1,5 @@
 extends Node3D
-## Title screen: a café counter with all five regional coffee makers.
+## Title screen: a cafÃ© counter with all five regional coffee makers.
 ## Left/right (keys, D-pad, stick) to choose, Enter / A to brew, mouse works too.
 
 const SPACING := 11.0
@@ -45,6 +45,7 @@ func _build_world() -> void:
 		var mini := IslandTerrain.for_level(d, 64)
 		var mc := CoffeeMachines.make(d.get("machine", "drip"), mini, d)
 		mini.free()
+		Kitchen.apply_timeline(mc.get_meta("timeline"), 0.0)
 		mc.position = Vector3((i - (Levels.count() - 1) * 0.5) * SPACING, 0, 0)
 		mc.scale = Vector3.ONE * 0.85
 		add_child(mc)
@@ -66,6 +67,7 @@ func _build_world() -> void:
 	add_child(_spot)
 	_cam = Camera3D.new()
 	_cam.fov = 50.0
+	_cam.attributes = Kitchen.photo_attributes()
 	add_child(_cam)
 	_cam.current = true
 
@@ -73,12 +75,30 @@ func _build_world() -> void:
 func _build_ui() -> void:
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	var title := Hud._label(110, Color(1.0, 0.82, 0.3))
-	title.text = "LAVAJAVA"
-	title.anchor_right = 1.0
-	title.offset_top = 24
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui.add_child(title)
+	# the LavaJava wordmark on a charcoal sign, like the logo artwork
+	var sign := PanelContainer.new()
+	var sign_sb := StyleBoxFlat.new()
+	sign_sb.bg_color = Color(0.1, 0.1, 0.12, 0.92)
+	sign_sb.set_corner_radius_all(18)
+	sign_sb.border_color = Color(0.86, 0.66, 0.3)
+	sign_sb.set_border_width_all(3)
+	sign_sb.content_margin_left = 28
+	sign_sb.content_margin_right = 28
+	sign_sb.content_margin_top = 10
+	sign_sb.content_margin_bottom = 10
+	sign.add_theme_stylebox_override("panel", sign_sb)
+	sign.anchor_left = 0.5
+	sign.anchor_right = 0.5
+	sign.offset_left = -230
+	sign.offset_right = 230
+	sign.offset_top = 14
+	var title := TextureRect.new()
+	title.texture = load("res://assets/brand/lavajava_logo.png")
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title.custom_minimum_size = Vector2(404, 111)
+	sign.add_child(title)
+	ui.add_child(sign)
 	var sub := Hud._label(26, Color(1.0, 0.95, 0.85))
 	sub.text = "Every island is inside a coffee maker. Erupt the volcano to brew the coffee!"
 	sub.anchor_right = 1.0
@@ -91,7 +111,7 @@ func _build_ui() -> void:
 	sb.bg_color = Color(0.18, 0.09, 0.05, 0.85)
 	sb.set_corner_radius_all(24)
 	sb.border_color = Color(1.0, 0.75, 0.35, 0.8)
-	sb.set_border_width_all(3)
+	sign_sb.set_border_width_all(3)
 	sb.content_margin_left = 40
 	sb.content_margin_right = 40
 	sb.content_margin_top = 18
