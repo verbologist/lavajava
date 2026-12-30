@@ -146,7 +146,7 @@ func _ready() -> void:
 	Audio.play_music("music_" + region)
 	Audio.play_ambient("amb_" + region)
 	_fire_snd = Audio.loop_2d(self, "fire_loop")
-	_rumble_snd = Audio.loop_2d(self, "rumble_loop")
+	_rumble_snd = Audio.loop_2d(self, "rumble_loop", "Eruption")
 	_make_sky_extras()
 
 	for i in int(data["trucks"]):
@@ -1042,7 +1042,7 @@ func _physics_process(delta: float) -> void:
 	# The volcano grumbles as you get close to the eruption threshold.
 	if state == "playing":
 		var near := clampf((percent - (GameRules.WIN_PERCENT - 12.0)) / 12.0, 0.0, 1.0)
-		Audio.drive_loop(_rumble_snd, near * 0.6, -6.0, delta)
+		Audio.drive_loop(_rumble_snd, near * 0.7, -2.0, delta)
 		if near > 0.0:
 			cam.shake = maxf(cam.shake, near * 0.18)
 			if not _grumble_warned:
@@ -1097,8 +1097,8 @@ func _start_finale() -> void:
 	_flood_idx = 0
 	hud.show_message("ERUPTION!", 3.0)
 	cam.shake = 1.0
-	Audio.sfx("eruption", 6.0, 1.0, 0.0)
-	Audio.duck_music(-12.0, 12.0)
+	Audio.sfx("eruption", 8.0, 1.0, 0.0, 0.0, "Eruption")
+	Audio.duck_music(-16.0, 13.0, -6.0)
 	var top := terrain.get_height(0.0, 0.0)
 	_fountain = PropFactory.make_eruption()
 	_fountain.position = Vector3(0, top + 1.0, 0)
@@ -1188,12 +1188,12 @@ func _run_finale(delta: float) -> void:
 			if h > -1.5 and h < 0.5:
 				puff(Vector3(x, 0.5, z), "steam")
 
-	Audio.drive_loop(_rumble_snd, 1.0 if _finale_t < 13.0 else 0.0, 4.0, delta)
+	Audio.drive_loop(_rumble_snd, 1.0 if _finale_t < 13.0 else 0.0, 8.0, delta)
 	# Random ground-shaking booms while the volcano erupts.
 	_boom_t -= delta
 	if _boom_t <= 0.0 and _finale_t < 12.0:
 		_boom_t = _rng.randf_range(0.7, 1.8)
-		Audio.sfx("boom", 4.0, _rng.randf_range(0.85, 1.15), 0.05)
+		Audio.sfx("boom", 8.0, _rng.randf_range(0.85, 1.15), 0.05, 0.0, "Eruption")
 		cam.shake = maxf(cam.shake, 0.85)
 	if _finale_t > 15.0:
 		state = "won"

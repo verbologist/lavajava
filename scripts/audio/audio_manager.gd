@@ -42,7 +42,7 @@ func _ready() -> void:
 
 ## Mixer: Music / SFX / Ambience buses into a limited master.
 func _setup_buses() -> void:
-	for bus_name in ["Music", "SFX", "Ambience"]:
+	for bus_name in ["Music", "SFX", "Ambience", "Eruption"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -58,15 +58,23 @@ func _setup_buses() -> void:
 		var lim := AudioEffectHardLimiter.new()
 		lim.ceiling_db = -0.8
 		AudioServer.add_bus_effect(0, lim)
+	# The eruption gets its own loud, uncompressed bus.
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Eruption"), 6.0)
 
 
 ## Briefly lower the music under a big moment (eruption, win jingle).
-func duck_music(amount_db: float = -10.0, seconds: float = 2.5) -> void:
-	var i := AudioServer.get_bus_index("Music")
-	var tw := create_tween()
-	tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), 0.0, amount_db, 0.15)
-	tw.tween_interval(seconds)
-	tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), amount_db, 0.0, 1.2)
+func duck_music(amount_db: float = -10.0, seconds: float = 2.5, also_sfx_db: float = 0.0) -> void:
+	for bus_name in ["Music", "Ambience", "SFX"]:
+		var amt := amount_db if bus_name != "SFX" else also_sfx_db
+		if bus_name == "Ambience":
+			amt = amount_db * 0.8
+		if amt == 0.0:
+			continue
+		var i := AudioServer.get_bus_index(bus_name)
+		var tw := create_tween()
+		tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), 0.0, amt, 0.15)
+		tw.tween_interval(seconds)
+		tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), amt, 0.0, 1.5)
 
 
 ## Recorded variants (sfx_name_1.ogg, sfx_name_2.ogg...) are preferred; one is picked at random.
@@ -158,7 +166,7 @@ func stop_ambient() -> void:
 # ---------------------------------------------------------------- effects
 
 ## One-shot, non-positional. limit = minimum seconds between repeats of this sound.
-func sfx(sound: String, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0.08, limit: float = 0.0) -> void:
+func sfx(sound: String, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0.08, limit: float = 0.0, bus: String = "SFX") -> void:
 	if _limited(sound, limit):
 		return
 	var s := _pick("sfx_" + sound)
@@ -166,6 +174,7 @@ func sfx(sound: String, vol_db: float = 0.0, pitch: float = 1.0, rand: float = 0
 		return
 	var p := _pool[_pool_i]
 	_pool_i = (_pool_i + 1) % _pool.size()
+	p.bus = bus
 	p.stream = s
 	p.volume_db = vol_db + linear_to_db(maxf(sfx_volume, 0.001))
 	p.pitch_scale = pitch * (1.0 + randf_range(-rand, rand))
@@ -209,9 +218,9 @@ func loop_on(parent: Node3D, sound: String, vol_db: float = 0.0, unit_size: floa
 
 
 ## A looping non-positional sound owned by `parent` (sizzle, crackle). Starts stopped.
-func loop_2d(parent: Node, sound: String) -> AudioStreamPlayer:
+func loop_2d(parent: Node, sound: String, bus: String = "SFX") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	p.bus = "SFX"
+	p.bus = bus
 	p.stream = get_stream("sfx_" + sound)
 	p.volume_db = -80.0
 	parent.add_child(p)
