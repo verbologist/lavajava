@@ -10,6 +10,7 @@ func _ready() -> void:
 	_test_burn_mask()
 	_test_controller()
 	_test_ponds()
+	await _test_music_restart()
 	print("---- %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -126,3 +127,18 @@ func _test_burn_mask() -> void:
 	check(again == 0, "re-painting the same spot burns nothing new")
 	var edge := m.paint(1000.0, 1000.0, 5.0)
 	check(edge == 0, "painting outside the map is ignored")
+
+
+## Retrying a level right after losing/winning: the old fade-out must not silence the new track.
+func _test_music_restart() -> void:
+	Audio.play_music("music_menu", 0.1)
+	await get_tree().create_timer(0.3).timeout
+	Audio.stop_music(1.0)
+	Audio.play_music("music_hawaii")
+	await get_tree().create_timer(2.0).timeout
+	var playing := false
+	for p in Audio._music:
+		if p.playing and p.volume_db > -20.0:
+			playing = true
+	check(playing, "music survives a quick restart after stop_music")
+	Audio.stop_music(0.1)

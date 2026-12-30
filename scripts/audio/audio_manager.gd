@@ -12,6 +12,7 @@ var _streams := {}
 var _music: Array[AudioStreamPlayer] = []
 var _music_idx := 0
 var _music_name := ""
+var _music_tween: Tween
 var _amb: AudioStreamPlayer
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_i := 0
@@ -132,25 +133,35 @@ func play_music(track: String, fade: float = 1.5) -> void:
 	if track == _music_name:
 		return
 	_music_name = track
+	_kill_music_tween()   # a fade-out still running must not stop the new track
 	var old := _music[_music_idx]
 	_music_idx = 1 - _music_idx
 	var nw := _music[_music_idx]
 	nw.stream = get_stream(track)
 	nw.volume_db = -40.0
 	nw.play()
-	var tw := create_tween()
-	tw.set_parallel()
-	tw.tween_property(nw, "volume_db", MUSIC_DB + linear_to_db(maxf(music_volume, 0.001)), fade)
-	tw.tween_property(old, "volume_db", -60.0, fade)
-	tw.chain().tween_callback(old.stop)
+	_music_tween = create_tween()
+	_music_tween.set_parallel()
+	_music_tween.tween_property(nw, "volume_db", MUSIC_DB + linear_to_db(maxf(music_volume, 0.001)), fade)
+	_music_tween.tween_property(old, "volume_db", -60.0, fade)
+	_music_tween.chain().tween_callback(old.stop)
 
 
 func stop_music(fade: float = 1.0) -> void:
 	_music_name = ""
+	_kill_music_tween()
+	_music_tween = create_tween()
+	_music_tween.set_parallel()
 	for p in _music:
-		var tw := create_tween()
-		tw.tween_property(p, "volume_db", -60.0, fade)
-		tw.tween_callback(p.stop)
+		_music_tween.tween_property(p, "volume_db", -60.0, fade)
+	_music_tween.chain().tween_callback(func():
+		for p in _music:
+			p.stop())
+
+
+func _kill_music_tween() -> void:
+	if _music_tween and _music_tween.is_valid():
+		_music_tween.kill()
 
 
 func play_ambient(track: String) -> void:
