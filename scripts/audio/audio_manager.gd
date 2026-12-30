@@ -13,6 +13,7 @@ var _music: Array[AudioStreamPlayer] = []
 var _music_idx := 0
 var _music_name := ""
 var _music_tween: Tween
+var _bus_base := {}   # bus name -> volume (dB) from the player's settings
 var _amb: AudioStreamPlayer
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_i := 0
@@ -60,7 +61,16 @@ func _setup_buses() -> void:
 		lim.ceiling_db = -0.8
 		AudioServer.add_bus_effect(0, lim)
 	# The eruption gets its own loud, uncompressed bus.
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Eruption"), 6.0)
+	apply_volumes()
+
+
+## Bus volumes from the player's settings (the eruption bus sits +6 dB above SFX).
+func apply_volumes() -> void:
+	var music := linear_to_db(maxf(float(GameState.settings["music"]), 0.0001))
+	var sfx := linear_to_db(maxf(float(GameState.settings["sfx"]), 0.0001))
+	_bus_base = {"Music": music, "SFX": sfx, "Ambience": sfx, "Eruption": sfx + 6.0}
+	for bus_name in _bus_base:
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus_name), _bus_base[bus_name])
 
 
 ## Briefly lower the music under a big moment (eruption, win jingle).
@@ -73,9 +83,10 @@ func duck_music(amount_db: float = -10.0, seconds: float = 2.5, also_sfx_db: flo
 			continue
 		var i := AudioServer.get_bus_index(bus_name)
 		var tw := create_tween()
-		tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), 0.0, amt, 0.15)
+		# relative to the player's volume, read live so a settings change mid-duck sticks
+		tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, _bus_base[bus_name] + v), 0.0, amt, 0.15)
 		tw.tween_interval(seconds)
-		tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, v), amt, 0.0, 1.5)
+		tw.tween_method(func(v): AudioServer.set_bus_volume_db(i, _bus_base[bus_name] + v), amt, 0.0, 1.5)
 
 
 ## Recorded variants (sfx_name_1.ogg, sfx_name_2.ogg...) are preferred; one is picked at random.

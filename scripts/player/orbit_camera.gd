@@ -29,8 +29,10 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * MOUSE_SENS
-		pitch = clampf(pitch - event.relative.y * MOUSE_SENS, MIN_PITCH, MAX_PITCH)
+		var sens: float = MOUSE_SENS * float(GameState.settings["mouse"])
+		var inv := -1.0 if GameState.settings["invert_y"] else 1.0
+		yaw -= event.relative.x * sens
+		pitch = clampf(pitch - event.relative.y * sens * inv, MIN_PITCH, MAX_PITCH)
 		_idle = 0.0
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -50,7 +52,8 @@ func _process(delta: float) -> void:
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look.length() > 0.05:
 		yaw -= look.x * STICK_SPEED * delta
-		pitch = clampf(pitch - look.y * STICK_SPEED * 0.6 * delta, MIN_PITCH, MAX_PITCH)
+		var inv := -1.0 if GameState.settings["invert_y"] else 1.0
+		pitch = clampf(pitch - look.y * inv * STICK_SPEED * 0.6 * delta, MIN_PITCH, MAX_PITCH)
 		_idle = 0.0
 	_idle += delta
 

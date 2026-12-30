@@ -13,6 +13,8 @@ var _coffee: Label
 var _status: Label
 var _stars: Array[Polygon2D] = []
 var _t := 0.0
+var _ui: CanvasLayer
+var _overlay: Control
 
 
 func _ready() -> void:
@@ -29,6 +31,10 @@ func _ready() -> void:
 	_sel = clampi(GameState.unlocked - 1, 0, Levels.count() - 1)
 	_select(_sel, true)
 	for a in OS.get_cmdline_user_args():
+		if a == "--overlay=settings":
+			_open_overlay(MenuOverlay.settings)
+		elif a == "--overlay=credits":
+			_open_overlay(MenuOverlay.credits)
 		if a.begins_with("--autoshot="):
 			await get_tree().create_timer(1.5).timeout
 			get_viewport().get_texture().get_image().save_png(a.substr(11))
@@ -111,7 +117,7 @@ func _build_ui() -> void:
 	sb.bg_color = Color(0.18, 0.09, 0.05, 0.85)
 	sb.set_corner_radius_all(24)
 	sb.border_color = Color(1.0, 0.75, 0.35, 0.8)
-	sign_sb.set_border_width_all(3)
+	sb.set_border_width_all(3)
 	sb.content_margin_left = 40
 	sb.content_margin_right = 40
 	sb.content_margin_top = 18
@@ -121,9 +127,9 @@ func _build_ui() -> void:
 	panel.anchor_right = 0.5
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_top = -215
-	panel.offset_bottom = -30
+	panel.offset_bottom = -34
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN   # grows upward to fit, above the hint line
 	ui.add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
@@ -161,11 +167,18 @@ func _build_ui() -> void:
 	var brew := _button("Brew!")
 	brew.pressed.connect(_play)
 	buttons.add_child(brew)
+	for spec in [["Settings", MenuOverlay.settings], ["Credits", MenuOverlay.credits]]:
+		var ob := _button(spec[0])
+		ob.custom_minimum_size.x = 150
+		var maker: Callable = spec[1]
+		ob.pressed.connect(func(): _open_overlay(maker))
+		buttons.add_child(ob)
+	_ui = ui
 	var quit := _button("Quit")
 	quit.pressed.connect(get_tree().quit)
 	buttons.add_child(quit)
 	var hint := Hud._label(16, Color(1, 1, 1, 0.7))
-	hint.text = "Left / Right or D-pad to choose  -  Enter or A to brew  -  F5 unlocks every coffee"
+	hint.text = "Left / Right or D-pad to choose  -  Enter or A to brew  -  S settings  -  C credits  -  F5 unlocks every coffee"
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.anchor_right = 1.0
@@ -236,7 +249,19 @@ func _process(delta: float) -> void:
 		_machines[k].position.y = lerpf(_machines[k].position.y, lift, 1.0 - exp(-8.0 * delta))
 
 
+func _open_overlay(maker: Callable) -> void:
+	if is_instance_valid(_overlay):
+		return
+	_overlay = maker.call()
+	_ui.add_child(_overlay)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(_overlay):
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_S, KEY_C]:
+		_open_overlay(MenuOverlay.settings if event.keycode == KEY_S else MenuOverlay.credits)
+		return
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("move_left"):
 		_select(_sel - 1)
 	elif event.is_action_pressed("ui_right") or event.is_action_pressed("move_right"):

@@ -125,12 +125,14 @@ static func build_room(parent: Node3D, width: float) -> void:
 		parts.append([PropFactory._cone(0.9, 1.4, 1.2, 16), PropFactory._t(Vector3(px, 16.3, -6.4)), pot])
 		for j in 4:
 			parts.append([PropFactory._sphere(0.7, 10, 6), PropFactory._t(Vector3(px + cos(j * 1.6) * 0.5, 17.6 + (j % 2) * 0.5, -6.4 + sin(j * 1.6) * 0.4)), herb])
-	# coffee bag, jar of beans, mug, utensil crock, cutting board
-	parts.append(PropFactory.box(Vector3(2.4, 3.6, 1.4), Vector3(-width * 0.32, 1.8, -3.5), kraft))
-	parts.append([PropFactory._cone(1.3, 3.2, 1.3, 20), PropFactory._t(Vector3(width * 0.3, 1.6, -3.0)), PropFactory._mat("jar_glass_tint", Color(0.85, 0.9, 0.9), 0.1)])
+	# coffee bag, jar of beans, mug, utensil crock, cutting board: kept near the ends of the
+	# counter so they never stand in front of a machine (the menu lines five of them up)
+	var e := width * 0.5
+	parts.append(PropFactory.box(Vector3(2.4, 3.6, 1.4), Vector3(-(e - 6.0), 1.8, -3.5), kraft))
+	parts.append([PropFactory._cone(1.3, 3.2, 1.3, 20), PropFactory._t(Vector3(e - 8.5, 1.6, -4.6)), PropFactory._mat("jar_glass_tint", Color(0.85, 0.9, 0.9), 0.1)])
 	for j in 14:
-		parts.append([PropFactory._sphere(0.28, 6, 3), PropFactory._t(Vector3(width * 0.3 + cos(j * 2.4) * 0.8, 0.4 + (j / 4) * 0.5, -3.0 + sin(j * 2.4) * 0.8), Vector3(1, 0.7, 1.3)), bean])
-	parts.append([PropFactory._cone(1.0, 2.0, 1.1, 20), PropFactory._t(Vector3(width * 0.36, 1.0, 2.5)), PropFactory._mat("mug", Color(0.93, 0.9, 0.84), 0.4)])
+		parts.append([PropFactory._sphere(0.28, 6, 3), PropFactory._t(Vector3(e - 8.5 + cos(j * 2.4) * 0.8, 0.4 + (j / 4) * 0.5, -4.6 + sin(j * 2.4) * 0.8), Vector3(1, 0.7, 1.3)), bean])
+	parts.append([PropFactory._cone(1.0, 2.0, 1.1, 20), PropFactory._t(Vector3(e - 4.5, 1.0, 2.5)), PropFactory._mat("mug", Color(0.93, 0.9, 0.84), 0.4)])
 	parts.append([PropFactory._cone(1.0, 2.6, 1.0, 18), PropFactory._t(Vector3(-width * 0.4, 1.3, -5.0)), PropFactory._mat("crock", Color(0.9, 0.88, 0.82), 0.6)])
 	for j in 3:
 		parts.append([PropFactory._cone(0.12, 4.0, 0.12, 6), Transform3D(Basis(Vector3(0, 0, 1), (j - 1) * 0.2), Vector3(-width * 0.4 + (j - 1) * 0.3, 3.6, -5.0)), PropFactory._mat("spoon_wood", Color(0.7, 0.5, 0.3), 0.7)])
