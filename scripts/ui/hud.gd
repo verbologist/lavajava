@@ -1,0 +1,141 @@
+class_name Hud
+extends CanvasLayer
+## On-screen heat meter, island-burned meter, lives and big messages.
+
+var _heat_bar: ProgressBar
+var _heat_fill: StyleBoxFlat
+var _heat_label: Label
+var _burn_bar: ProgressBar
+var _burn_label: Label
+var _lives_label: Label
+var _message: Label
+var _msg_time := 0.0
+
+
+func setup(level_name: String) -> void:
+	var title := _label(30, Color(1.0, 0.88, 0.55))
+	title.text = "LAVAJAVA  ·  " + level_name
+	title.position = Vector2(24, 12)
+	add_child(title)
+
+	_heat_label = _label(20, Color.WHITE)
+	_heat_label.text = "HEAT"
+	_heat_label.position = Vector2(24, 60)
+	add_child(_heat_label)
+	var hb := _bar(Color(1.0, 0.5, 0.1))
+	_heat_bar = hb[0]
+	_heat_fill = hb[1]
+	_heat_bar.position = Vector2(24, 88)
+	_heat_bar.size = Vector2(330, 26)
+	add_child(_heat_bar)
+
+	_lives_label = _label(22, Color(1.0, 0.75, 0.5))
+	_lives_label.position = Vector2(24, 122)
+	add_child(_lives_label)
+
+	_burn_label = _label(26, Color(1.0, 0.6, 0.3))
+	_burn_label.anchor_left = 1.0
+	_burn_label.anchor_right = 1.0
+	_burn_label.offset_left = -420
+	_burn_label.offset_right = -24
+	_burn_label.offset_top = 14
+	_burn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_burn_label)
+	var bb := _bar(Color(0.95, 0.25, 0.05))
+	_burn_bar = bb[0]
+	_burn_bar.anchor_left = 1.0
+	_burn_bar.anchor_right = 1.0
+	_burn_bar.offset_left = -354
+	_burn_bar.offset_right = -24
+	_burn_bar.offset_top = 56
+	_burn_bar.offset_bottom = 82
+	add_child(_burn_bar)
+
+	_message = _label(56, Color(1.0, 0.92, 0.6))
+	_message.anchor_right = 1.0
+	_message.anchor_bottom = 1.0
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_message.visible = false
+	add_child(_message)
+
+	var hint := _label(16, Color(1, 1, 1, 0.85))
+	hint.text = "WASD / left stick: ooze    Mouse / right stick: camera    Space / A: hop    Click: capture mouse    Esc: release    R: restart"
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = 24
+	hint.offset_top = -40
+	add_child(hint)
+
+
+func _process(delta: float) -> void:
+	if _msg_time > 0.0:
+		_msg_time -= delta
+		if _msg_time <= 0.0:
+			_message.visible = false
+
+
+func set_heat(ratio: float, cooling: bool) -> void:
+	_heat_bar.value = ratio * 100.0
+	var c: Color
+	if ratio < 0.5:
+		c = Color(0.35, 0.65, 1.0).lerp(Color(1.0, 0.45, 0.05), ratio * 2.0)
+	else:
+		c = Color(1.0, 0.45, 0.05).lerp(Color(1.0, 0.95, 0.55), (ratio - 0.5) * 2.0)
+	_heat_fill.bg_color = c
+	_heat_label.text = "HEAT  %d°" % int(ratio * 100.0) + ("   — SIZZLING! GET OUT OF THE WATER!" if cooling else "")
+
+
+func set_burned(percent: float) -> void:
+	_burn_bar.value = percent
+	_burn_label.text = "ISLAND BURNED  %d%%" % int(percent)
+
+
+func set_lives(n: int) -> void:
+	_lives_label.text = "LIVES  " + "● ".repeat(maxi(n, 0))
+
+
+## Shows a big centered message. duration <= 0 keeps it until hidden.
+func show_message(text: String, duration: float = 0.0) -> void:
+	_message.text = text
+	_message.visible = true
+	_msg_time = duration
+
+
+func hide_message() -> void:
+	_message.visible = false
+	_msg_time = 0.0
+
+
+static func _label(font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	var s := LabelSettings.new()
+	s.font_size = font_size
+	s.font_color = color
+	s.outline_size = maxi(4, int(font_size / 5.0))
+	s.outline_color = Color(0.12, 0.03, 0.0, 0.95)
+	s.shadow_size = 4
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_offset = Vector2(2, 3)
+	l.label_settings = s
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+static func _bar(fill: Color) -> Array:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.min_value = 0
+	b.max_value = 100
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.45)
+	bg.set_corner_radius_all(12)
+	bg.border_color = Color(1, 1, 1, 0.6)
+	bg.set_border_width_all(2)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = fill
+	fg.set_corner_radius_all(12)
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	return [b, fg]

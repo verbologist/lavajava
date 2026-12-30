@@ -1,0 +1,64 @@
+extends SceneTree
+## Headless logic tests. Run: godot --headless --path . -s tests/run_tests.gd
+
+var failures := 0
+
+
+func _initialize() -> void:
+	_test_heat()
+	_test_rules()
+	_test_burn_mask()
+	print("---- %d failure(s)" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, test_name: String) -> void:
+	if cond:
+		print("PASS  ", test_name)
+	else:
+		print("FAIL  ", test_name)
+		failures += 1
+
+
+func _test_heat() -> void:
+	var h := HeatModel.new()
+	check(is_equal_approx(h.value, HeatModel.START_HEAT), "heat starts at START_HEAT")
+	h.add_fuel(500.0)
+	check(is_equal_approx(h.value, HeatModel.MAX_HEAT), "heat is capped at MAX_HEAT")
+	var big := h.size_scale()
+	var fast := h.move_speed()
+	h.reset()
+	check(h.size_scale() < big and h.move_speed() < fast, "hotter lava is bigger and faster")
+	var dry := HeatModel.new()
+	var wet := HeatModel.new()
+	dry.tick(1.0, false)
+	wet.tick(1.0, true)
+	check(wet.value < dry.value, "water cools faster than air")
+	var cold := HeatModel.new()
+	var rocked := false
+	for i in 10:
+		rocked = cold.tick(1.0, true)
+	check(rocked and cold.value == 0.0, "cooling to zero turns the lava to rock")
+	check(HeatModel.can_melt_ice(75.0) and not HeatModel.can_melt_ice(60.0), "ice melts only when hot enough")
+	var icy := HeatModel.new()
+	icy.value = 80.0
+	icy.tick(1.0, false, true)
+	check(is_equal_approx(icy.value, 80.0 - HeatModel.IDLE_DRAIN), "hot lava is not cooled by ice")
+
+
+func _test_rules() -> void:
+	check(is_equal_approx(GameRules.burned_percent(0, 100, 0, 100), 0.0), "nothing burned = 0%")
+	check(is_equal_approx(GameRules.burned_percent(100, 100, 100, 100), 100.0), "everything burned = 100%")
+	check(is_equal_approx(GameRules.burned_percent(50, 100, 50, 100), 50.0), "half burned = 50%")
+	check(GameRules.is_win(95.0) and not GameRules.is_win(94.9), "win threshold at 95%")
+
+
+func _test_burn_mask() -> void:
+	var m := BurnMask.new(64, 64.0)
+	m.set_all_land()
+	var first := m.paint(0.0, 0.0, 5.0)
+	check(first > 0 and m.burned_cells == first, "painting burns land cells")
+	var again := m.paint(0.0, 0.0, 5.0)
+	check(again == 0, "re-painting the same spot burns nothing new")
+	var edge := m.paint(1000.0, 1000.0, 5.0)
+	check(edge == 0, "painting outside the map is ignored")
