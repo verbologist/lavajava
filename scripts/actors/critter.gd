@@ -11,6 +11,8 @@ var panic_range := 14.0
 var crazy := false
 var parts: Dictionary = {}
 var rng := RandomNumberGenerator.new()
+var ground_offset := 0.0  # standing on a stage (+) or sitting in a hot spring (-)
+var _was_panicking := false
 
 var _target := Vector3.ZERO
 var _waiting := 0.0
@@ -49,6 +51,11 @@ func _ready() -> void:
 
 ## Subclasses build their look into root and fill `parts`.
 func _build(_root: Node3D) -> void:
+	pass
+
+
+## Subclasses yell when they start to panic.
+func _panic_sound() -> void:
 	pass
 
 
@@ -105,6 +112,12 @@ func _physics_process(delta: float) -> void:
 		level.puff(position + Vector3(0, 0.6, 0), "smoke")
 
 	var panicking := _panic > 0.0
+	if panicking and not _was_panicking:
+		_panic_sound()
+		if ground_offset != 0.0:
+			ground_offset = 0.0 # leap off the stage / out of the hot spring
+			_vy = 6.0
+	_was_panicking = panicking
 	if panicking:
 		_panic -= delta
 		if crazy:
@@ -159,7 +172,7 @@ func _physics_process(delta: float) -> void:
 		if _hop_y <= 0.0:
 			_hop_y = 0.0
 			_vy = 0.0
-	position.y = level.terrain.get_height(position.x, position.z) + _hop_y
+	position.y = level.terrain.get_height(position.x, position.z) + _hop_y + ground_offset
 
 	if _spin > 0.0:
 		var s := minf(_spin, delta * 16.0)

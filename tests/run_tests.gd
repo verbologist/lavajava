@@ -1,16 +1,16 @@
-extends SceneTree
-## Headless logic tests. Run: godot --headless --path . -s tests/run_tests.gd
+extends Node
+## Headless logic tests. Run: godot --headless --path . res://tests/test_runner.tscn
 
 var failures := 0
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	_test_heat()
 	_test_rules()
 	_test_burn_mask()
 	_test_controller()
 	print("---- %d failure(s)" % failures)
-	quit(1 if failures > 0 else 0)
+	get_tree().quit(1 if failures > 0 else 0)
 
 
 func check(cond: bool, test_name: String) -> void:
@@ -66,6 +66,16 @@ func _test_levels() -> void:
 			if not d.has(k):
 				missing.append(k)
 		check(missing.is_empty(), "region %d (%s) has all settings %s" % [i + 1, d.get("name", "?"), str(missing)])
+	for i in Levels.count():
+		var d := Levels.get_level(i)
+		var lms: Array = d.get("landmarks", [])
+		var unknown := lms.filter(func(k): return not Landmarks.INFO.has(k))
+		check(unknown.is_empty(), "region %d landmarks all exist %s" % [i + 1, str(unknown)])
+		var sights := lms.size() + (d.get("ruins", []) as Array).size()
+		check(sights >= 6, "region %d has at least 6 cultural sights (%d)" % [i + 1, sights])
+		var region: String = d.get("region", "")
+		check(ResourceLoader.exists("res://audio/music_%s.wav" % region), "region %d has local music" % (i + 1))
+		check(ResourceLoader.exists("res://audio/amb_%s.wav" % region), "region %d has ambient sounds" % (i + 1))
 	var first := Levels.get_level(0)
 	check(first["helis"] <= Levels.get_level(4)["helis"], "difficulty ramps up (more helicopters later)")
 

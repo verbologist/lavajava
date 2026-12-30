@@ -28,6 +28,18 @@ func _build(root: Node3D) -> void:
 			run_speed = 7.5
 
 
+const VOICES := {
+	"pig": ["oink", 1.0], "chicken": ["cluck", 1.0], "puffin": ["growl", 1.2], "sheep": ["baa", 1.0],
+	"goat": ["baa", 1.35], "deer": ["squeak", 1.0], "monkey": ["hoot", 1.1], "snowmonkey": ["hoot", 1.0],
+	"orangutan": ["hoot", 0.75], "horse": ["whinny", 1.0], "komodo": ["hiss", 0.8],
+}
+
+
+func _panic_sound() -> void:
+	var v: Array = VOICES.get(kind, ["squeak", 1.0])
+	Audio.sfx_at(v[0], global_position + Vector3(0, 1.0, 0), -2.0, v[1], 0.15, 0.1)
+
+
 func _animate(delta: float, moving: float, panicking: bool) -> void:
 	var legs: Array = parts["legs"]
 	var freq := 16.0 if panicking else 6.0

@@ -42,6 +42,7 @@ func _physics_process(delta: float) -> void:
 		rotation += _spin * delta
 		if not p.is_rock and position.distance_to(p.position) < size * 0.6 + p.radius():
 			p.hit_cool(10.0)
+			Audio.sfx("bonk", -2.0)
 			level.puff(position, "steam")
 			level.hud.toast("BONK! Ice cube! -10°")
 			queue_free()
@@ -49,10 +50,12 @@ func _physics_process(delta: float) -> void:
 		var g := level.terrain.get_height(position.x, position.z)
 		if position.y - size * 0.5 <= maxf(g, IslandTerrain.WATER_LEVEL):
 			if g < IslandTerrain.WATER_LEVEL:
+				Audio.sfx_at("splash", position, -6.0, 1.0, 0.2, 0.1)
 				level.puff(position, "steam")
 				queue_free()
 				return
 			_settle()
+			Audio.sfx_at("ice_land", position, -3.0, 1.0, 0.25, 0.05)
 			level.extinguish(position, 3.0)
 		return
 
@@ -69,6 +72,7 @@ func _physics_process(delta: float) -> void:
 	if Vector2(to.x, to.z).length() < size * 0.7 + p.radius() * 0.85 and absf(to.y) < 3.0 + size:
 		if HeatModel.can_melt_ice(p.heat.value):
 			level.puff(position, "steam")
+			Audio.sfx_at("steam", position, -4.0, 1.2, 0.1, 0.1)
 			p.hit_cool(2.0)
 			queue_free()
 		else:

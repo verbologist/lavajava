@@ -53,7 +53,16 @@ var _flood_idx := 0
 var _fountain: CPUParticles3D
 var _steam_t := 0.0
 var _helis: Array[Helicopter] = []
-var _ruins: Array[Node3D] = []
+var _ruins: Array[Node3D] = []        # stone / water landmarks (finale buries or boils them)
+var _sights: Array[Node3D] = []       # everything with a "title" the player can discover
+var _found := {}
+var _sight_t := 0.0
+var _fire_snd: AudioStreamPlayer
+var _rumble_snd: AudioStreamPlayer
+var _fire_level := 0.0
+var _fire_t := 0.0
+
+const RUIN_TITLES := {"amphitheater": "Pompeii amphitheater", "temple": "Roman temple ruins", "colonnade": "Roman colonnade", "arch": "Roman arch"}
 var _elapsed := 0.0
 var _args := {}
 
@@ -93,6 +102,7 @@ func _ready() -> void:
 
 	_build_villages()
 	_spawn_ruins()
+	_spawn_landmarks()
 	_spawn_forests()
 	_spawn_vineyards()
 	_spawn_natural_ice()
@@ -126,6 +136,14 @@ func _ready() -> void:
 	hud.setup(data["name"], level_index, Levels.count())
 	hud.set_lives(lives)
 	hud.show_message("%s\n%s\nClick to grab the mouse" % [data["name"], data["blurb"]], 5.0)
+	hud.set_sights(0, _sights.size())
+
+	var region: String = data.get("region", "hawaii")
+	Audio.play_music("music_" + region)
+	Audio.play_ambient("amb_" + region)
+	_fire_snd = Audio.loop_2d(self, "fire_loop")
+	_rumble_snd = Audio.loop_2d(self, "rumble_loop")
+	_make_sky_extras()
 
 	for i in int(data["trucks"]):
 		_spawn_truck()
@@ -208,7 +226,7 @@ func _make_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -35, 0)
 	sun.light_color = Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.25
+	sun.light_energy = float(data.get("sun_energy", 1.25))
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
@@ -289,7 +307,7 @@ func _spot_ok(x: float, z: float, min_h: float, max_h: float, max_slope: float, 
 		if Vector2(b.position.x - x, b.position.z - z).length() < clearance + b.radius:
 			return false
 	for r in _ruins:
-		if Vector2(r.position.x - x, r.position.z - z).length() < clearance + float(r.get_meta("radius")):
+		if Vector2(r.position.x - x, r.position.z - z).length() < clearance + float(r.get_meta("radius", 3.0)):
 			return false
 	return true
 
@@ -320,12 +338,182 @@ func _spawn_ruins() -> void:
 				continue
 			ruin.position = Vector3(x, terrain.get_height(x, z) - 0.3, z)
 			ruin.rotation.y = _rng.randf() * TAU
+			ruin.set_meta("title", RUIN_TITLES.get(kind, "Roman ruins"))
 			_props_root.add_child(ruin)
 			_ruins.append(ruin)
+			_sights.append(ruin)
 			burn.paint_dirt(x, z, r + 1.5)
 			if kind == "amphitheater":
 				_add_sign("POMPEII", Vector3(x, 0, z) + Vector3(cos(ruin.rotation.y), 0, sin(ruin.rotation.y)) * (r + 3.0))
 			break
+
+
+## Is the ground within r of (x, z) flat land?
+func _flat(x: float, z: float, r: float, tolerance: float = 2.2) -> bool:
+	var h0 := terrain.get_height(x, z)
+	for a in 8:
+		var ph := terrain.get_height(x + cos(a * TAU / 8.0) * r, z + sin(a * TAU / 8.0) * r)
+		if ph < 0.6 or absf(ph - h0) > tolerance:
+			return false
+	return true
+
+
+func _near_sea(x: float, z: float, d: float) -> bool:
+	for a in 12:
+		if terrain.get_height(x + cos(a * TAU / 12.0) * d, z + sin(a * TAU / 12.0) * d) < -0.2:
+			return true
+	return false
+
+
+## Finds a spot for a landmark: "coast", "village" outskirts, "field" or "any".
+func _find_spot(place: String, r: float) -> Variant:
+	# Strict first, then relaxed: every landmark should find a home.
+	for pass_i in 3:
+		var spot = _find_spot_pass(place if pass_i < 2 else "any", r, pass_i)
+		if spot != null:
+			return spot
+	return null
+
+
+func _find_spot_pass(place: String, r: float, relax: int) -> Variant:
+	var area := world_size * 0.42
+	var slope := 0.3 + relax * 0.12
+	var tol := (1.6 if place == "field" else 2.2) + relax * 1.5
+	for t in 600:
+		var x := 0.0
+		var z := 0.0
+		if place == "village" and not _village_centers.is_empty():
+			var c: Vector3 = _village_centers[_rng.randi_range(0, _village_centers.size() - 1)]
+			var a := _rng.randf() * TAU
+			var d := _rng.randf_range(16.0, 28.0) + r
+			x = c.x + cos(a) * d
+			z = c.z + sin(a) * d
+		else:
+			x = _rng.randf_range(-area, area)
+			z = _rng.randf_range(-area, area)
+		if Vector2(x, z).length() < terrain.volcano_radius * (0.55 if place == "any" else 0.8):
+			continue
+		var max_h := 2.4 if place == "coast" else 16.0
+		var min_h := 0.5 if place == "coast" else 1.0
+		if relax > 0 and place == "coast":
+			max_h = 4.0
+		if not _spot_ok(x, z, min_h, max_h, slope, r + 2.0 - relax * 0.5):
+			continue
+		if place == "coast" and not _near_sea(x, z, r + 7.0 + relax * 6.0):
+			continue
+		if not _flat(x, z, r, tol):
+			continue
+		return Vector3(x, terrain.get_height(x, z), z)
+	return null
+
+
+## Culturally themed sights for this region (see Landmarks).
+func _spawn_landmarks() -> void:
+	for kind: String in data.get("landmarks", []):
+		var lm := Landmarks.make(kind, _rng, self)
+		if lm == null:
+			continue
+		var r: float = lm.get_meta("radius")
+		var spot = _find_spot(lm.get_meta("place"), r)
+		if spot == null:
+			lm.free()
+			continue
+		var pos: Vector3 = spot
+		lm.position = Vector3(pos.x, pos.y - 0.1, pos.z)
+		lm.rotation.y = _rng.randf() * TAU
+		if lm.has_meta("topple"):
+			lm.rotation.z = 0.1 # it leans!
+		if lm.has_meta("field"):
+			_plant_field(lm, pos)
+			continue
+		_props_root.add_child(lm)
+		_sights.append(lm)
+		burn.paint_dirt(pos.x, pos.z, r + 1.0)
+		if lm is Flammable:
+			props.append(lm)
+			_hash_add(lm)
+			_buildings.append(lm)
+		else:
+			_ruins.append(lm)
+		for i in int(lm.get_meta("dancers", 0)):
+			_spawn_villager(pos + Vector3(-1.8 + i * 1.2, 0, 0.3).rotated(Vector3.UP, lm.rotation.y), pos, false, true)
+		for i in int(lm.get_meta("monkeys", 0)):
+			var a := Animal.new()
+			a.kind = "snowmonkey"
+			a.level = self
+			a.rng.seed = _rng.randi()
+			a.home = pos
+			a.position = pos + Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * 1.6
+			a.ground_offset = -0.35
+			_actors_root.add_child(a)
+			a.wander_radius = 1.2
+			critters.append(a)
+
+
+func _plant_field(marker: Node3D, center: Vector3) -> void:
+	var info: Array = marker.get_meta("field")
+	var rows: int = info[1]
+	var cols: int = info[2]
+	var gap: float = info[3]
+	var yaw := marker.rotation.y
+	var first: Flammable = null
+	for r in rows:
+		for c in cols:
+			var off := Vector3((c - (cols - 1) * 0.5) * gap, 0, (r - (rows - 1) * 0.5) * gap).rotated(Vector3.UP, yaw)
+			var p := center + off + Vector3(_rng.randf_range(-0.2, 0.2), 0, _rng.randf_range(-0.2, 0.2))
+			if terrain.get_height(p.x, p.z) < 0.6:
+				continue
+			var f := Landmarks.make_field_item(info[0], _rng)
+			f.position = Vector3(p.x, terrain.get_height(p.x, p.z) - 0.05, p.z)
+			f.rotation.y = _rng.randf() * TAU
+			_props_root.add_child(f)
+			props.append(f)
+			_hash_add(f)
+			if first == null:
+				first = f
+	burn.paint_dirt(center.x, center.z, float(marker.get_meta("radius")) * 0.9)
+	if first:
+		first.set_meta("title", marker.get_meta("title"))
+		_sights.append(first)
+	marker.set_meta("radius", float(marker.get_meta("radius")))
+	marker.position = center
+	_props_root.add_child(marker)
+	_ruins.append(marker) # keeps forests out of the field
+
+
+## Hawaii rainbow and Iceland's northern lights.
+func _make_sky_extras() -> void:
+	if data.get("rainbow", false):
+		var rb := MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 150.0
+		t.outer_radius = 165.0
+		t.rings = 96
+		t.ring_segments = 16
+		rb.mesh = t
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/rainbow.gdshader")
+		rb.material_override = mat
+		rb.rotation.x = PI * 0.5
+		rb.position = Vector3(40, -30, -world_size * 1.1)
+		rb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rb)
+	if data.get("aurora", false):
+		for i in 3:
+			var au := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(world_size * 2.2, 70.0)
+			pm.subdivide_width = 80
+			pm.orientation = PlaneMesh.FACE_Z
+			au.mesh = pm
+			var mat := ShaderMaterial.new()
+			mat.shader = load("res://shaders/aurora.gdshader")
+			mat.set_shader_parameter("phase", i * 2.1)
+			au.material_override = mat
+			au.position = Vector3(-30 + i * 40, 95 + i * 12, -world_size * 0.9 - i * 30)
+			au.rotation.y = -0.25 + i * 0.25
+			au.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(au)
 
 
 func _add_sign(text: String, p: Vector3) -> void:
@@ -614,13 +802,17 @@ func _paint_road(a: Vector3, b: Vector3) -> void:
 			burn.paint_dirt(x, z, 1.7)
 
 
-func _spawn_villager(p: Vector3, home_pos: Vector3, firefighter: bool) -> Villager:
+func _spawn_villager(p: Vector3, home_pos: Vector3, firefighter: bool, dancer: bool = false) -> Villager:
 	var v := Villager.new()
 	v.level = self
-	v.home = home_pos
+	v.home = home_pos if not dancer else p
 	v.firefighter = firefighter
+	v.dancer = dancer
+	if dancer:
+		v.ground_offset = 0.6
 	v.shirts = data["shirts"]
 	v.toga = _rng.randf() < float(data.get("togas", 0.0))
+	v.lei = data.get("leis", false) and _rng.randf() < 0.6
 	v.rng.seed = _rng.randi()
 	v.position = Vector3(p.x, terrain.get_height(p.x, p.z), p.z)
 	_actors_root.add_child(v)
@@ -781,9 +973,15 @@ func _ignite(p: Flammable, by_player: bool) -> void:
 		player.on_burned(p.fuel)
 	if p.kind == "spaghetti" and state == "playing":
 		hud.toast("Mamma mia! The giant spaghetti is overcooked!")
+	elif p.has_meta("title") and state == "playing":
+		hud.toast("The %s is burning!" % str(p.get_meta("title")).to_lower())
+	if p.has_meta("cold") and by_player:
+		player.hit_cool(6.0)
+		hud.toast("BRAIN FREEZE! The shave ice chills you!")
 	if p == station and not _station_lost:
 		_station_lost = true
 		hud.toast("FIRE STATION BURNING! No more fire trucks!")
+		Audio.sfx("alarm", -16.0, 1.0, 0.0)
 
 
 func _spread_fire() -> void:
@@ -830,6 +1028,8 @@ func _physics_process(delta: float) -> void:
 				hud.hide_message()
 			else:
 				state = "lost"
+				Audio.stop_music(1.0)
+				Audio.sfx("lose", -3.0, 1.0, 0.0)
 				hud.show_message("The island survived...\n\nPress Enter (or A) to try again\nM / Back for menu")
 
 	_update_trucks(delta)
@@ -864,6 +1064,7 @@ func _start_finale() -> void:
 	_flood_idx = 0
 	hud.show_message("ERUPTION!", 3.0)
 	cam.shake = 1.0
+	Audio.sfx("eruption", 3.0, 1.0, 0.0)
 	var top := terrain.get_height(0.0, 0.0)
 	_fountain = PropFactory.make_eruption()
 	_fountain.position = Vector3(0, top + 1.0, 0)
@@ -931,6 +1132,13 @@ func _run_finale(delta: float) -> void:
 	for r in _ruins:
 		if not r.has_meta("coated") and Vector2(r.position.x, r.position.z).length() < front:
 			r.set_meta("coated", true)
+			if r is WaterFeature:
+				(r as WaterFeature).boil_away()
+				continue
+			if r.has_meta("topple"):
+				var tw := create_tween()
+				tw.tween_property(r, "rotation:z", 1.45, 2.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.tween_callback(Audio.sfx_at.bind("stone", r.position, 6.0))
 			for mi in r.find_children("*", "MeshInstance3D", true, false):
 				(mi as MeshInstance3D).material_override = PropFactory.lava_coat_material()
 
@@ -946,8 +1154,12 @@ func _run_finale(delta: float) -> void:
 			if h > -1.5 and h < 0.5:
 				puff(Vector3(x, 0.5, z), "steam")
 
+	Audio.drive_loop(_rumble_snd, 1.0 if k < 1.0 else 0.0, -4.0, delta)
 	if _finale_t > 15.0:
 		state = "won"
+		Audio.drive_loop(_rumble_snd, 0.0, -4.0, 1.0)
+		Audio.stop_music(0.5)
+		Audio.sfx("win", -2.0, 1.0, 0.0)
 		GameState.complete(level_index)
 		if level_index < Levels.count() - 1:
 			var next := Levels.get_level(level_index + 1)
@@ -963,12 +1175,85 @@ func _process(delta: float) -> void:
 	hud.set_burned(percent)
 	_update_arrow(delta)
 	_update_camera_fade()
+	_update_sights(delta)
+	_update_fire_sound(delta)
+	if _args.has("tour"):
+		_run_tour(delta)
+		return
 	if _args.has("finale") and _elapsed > 3.0 and state == "playing":
 		_start_finale()
 	if _args.has("autoshot") and _elapsed >= float(_args.get("shottime", 8.0)):
 		var path: String = _args["autoshot"]
 		_save_screenshot(path)
 		get_tree().quit()
+
+
+var _tour_i := -1
+var _tour_t := 0.0
+
+
+## Test mode: visit every sight and screenshot it (--tour=<path prefix>).
+func _run_tour(delta: float) -> void:
+	state = "tour"
+	hud.hide_message()
+	_tour_t -= delta
+	if _tour_t > 0.0:
+		return
+	if _tour_i >= 0 and _tour_i < _sights.size():
+		_save_screenshot("%s_%02d.png" % [_args["tour"], _tour_i])
+	_tour_i += 1
+	if _tour_i >= _sights.size():
+		get_tree().quit()
+		return
+	var s := _sights[_tour_i]
+	var r: float = s.get_meta("radius", 4.0)
+	# Look at the sight from the inland side, with the lava hidden.
+	var dir := -Vector3(s.position.x, 0, s.position.z).normalized()
+	if dir.length() < 0.1:
+		dir = Vector3.BACK
+	var p := s.position + dir * 2.0
+	player.position = Vector3(p.x, terrain.get_height(p.x, p.z) + 1.0, p.z)
+	player.velocity = Vector3.ZERO
+	player.heat.value = 60.0
+	player.visible = false
+	_arrow.visible = false
+	cam.yaw = atan2(dir.x, dir.z)
+	cam.pitch = -0.38
+	cam.distance = 8.0 + r * 1.3
+	cam.global_position = player.global_position
+	_tour_t = 1.4
+
+
+## Coming close to a landmark "discovers" it.
+func _update_sights(delta: float) -> void:
+	_sight_t -= delta
+	if _sight_t > 0.0 or state != "playing":
+		return
+	_sight_t = 0.4
+	for s in _sights:
+		if _found.has(s) or not is_instance_valid(s):
+			continue
+		var d := Vector2(s.position.x - player.position.x, s.position.z - player.position.z).length()
+		if d < float(s.get_meta("radius", 4.0)) + 18.0:
+			_found[s] = true
+			hud.toast("Sight discovered: %s!" % s.get_meta("title"))
+			hud.set_sights(_found.size(), _sights.size())
+			Audio.sfx("discover", -4.0, 1.0, 0.0)
+
+
+## Crackling gets louder the more is burning around the lava.
+func _update_fire_sound(delta: float) -> void:
+	_fire_t -= delta
+	if _fire_t <= 0.0:
+		_fire_t = 0.3
+		var n := 0
+		for p in burning:
+			if p.state == Flammable.State.BURNING and p.position.distance_to(player.position) < 30.0:
+				n += 1
+		_fire_level = clampf(n / 6.0, 0.0, 1.0)
+		if state == "finale":
+			_fire_level = 1.0
+	Audio.drive_loop(_fire_snd, _fire_level, -6.0, delta)
 
 
 ## A glowing arrow over the lava points at the nearest unburned stuff.

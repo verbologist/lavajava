@@ -36,6 +36,7 @@ var _vis_radius := 1.0
 var _rock_amt := 0.0
 var _scare := 0.0
 var _ice_t := 0.0
+var _sizzle: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -114,6 +115,7 @@ func _build() -> void:
 	add_child(_steam)
 	_embers = PropFactory.make_embers()
 	add_child(_embers)
+	_sizzle = Audio.loop_2d(self, "sizzle_loop")
 
 
 func _physics_process(delta: float) -> void:
@@ -144,6 +146,7 @@ func _physics_process(delta: float) -> void:
 	if grounded and Input.is_action_just_pressed("hop"):
 		velocity.y = HOP_SPEED
 		grounded = false
+		Audio.sfx("hop", -6.0)
 	if not grounded:
 		velocity.y -= GRAVITY * delta
 
@@ -164,6 +167,7 @@ func _physics_process(delta: float) -> void:
 		position.y = floor_y
 		if velocity.y < -6.0:
 			_land_squash = 1.0
+			Audio.sfx("splat", -8.0, 1.0, 0.1, 0.15)
 		velocity.y = 0.0
 		grounded = true
 
@@ -230,12 +234,14 @@ func _process(delta: float) -> void:
 	_light.light_energy = (0.6 + heat.ratio() * 2.6) * (1.0 - _rock_amt)
 	_light.omni_range = 6.0 + r * 4.0
 	_steam.emitting = (in_water or _ice_t > 0.0) and not is_rock
+	Audio.drive_loop(_sizzle, 1.0 if _steam.emitting else 0.0, -8.0, delta)
 	_embers.emitting = grounded and spd > 1.0 and not is_rock
 
 
 func on_burned(fuel: float) -> void:
 	heat.add_fuel(fuel)
 	_excite = 1.0
+	Audio.sfx("ignite", -12.0, 1.0, 0.25, 0.07)
 
 
 ## Sudden cooling (ice cube hit, fire hose).
@@ -244,6 +250,7 @@ func hit_cool(amount: float) -> void:
 		return
 	heat.value = maxf(0.0, heat.value - amount)
 	_scare = 0.8
+	Audio.sfx("steam", -10.0, 1.0, 0.15, 0.3)
 	if heat.value <= 0.0:
 		_become_rock()
 
@@ -262,6 +269,7 @@ func _become_rock() -> void:
 	if is_rock:
 		return
 	is_rock = true
+	Audio.sfx("stone", -2.0, 0.8, 0.0)
 	turned_to_rock.emit()
 
 

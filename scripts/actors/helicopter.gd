@@ -21,6 +21,7 @@ var _body: Node3D
 var _rotor: Node3D
 var _tail_rotor: Node3D
 var _announced := false
+var _rotor_snd: AudioStreamPlayer3D
 
 
 func _ready() -> void:
@@ -75,6 +76,7 @@ func _build() -> void:
 		PropFactory.box(Vector3(0.05, 0.18, 1.6), Vector3.ZERO, dark),
 	])
 	_tail_rotor.add_child(tb)
+	_rotor_snd = Audio.loop_on(self, "heli_loop", 4.0, 20.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -91,6 +93,7 @@ func _physics_process(delta: float) -> void:
 				_vel = Vector3.ZERO
 				state = S.APPROACH
 				visible = true
+				_rotor_snd.play()
 				if not _announced:
 					_announced = true
 					level.hud.toast("Rescue helicopter incoming! It drops ICE!")
@@ -118,6 +121,7 @@ func _physics_process(delta: float) -> void:
 				state = S.WAITING
 				_timer = rng.randf_range(12.0, 20.0)
 				visible = false
+				_rotor_snd.stop()
 
 
 ## Fly away for good (the volcano is erupting).

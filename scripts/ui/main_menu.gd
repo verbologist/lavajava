@@ -9,6 +9,8 @@ func _ready() -> void:
 			GameState.start.call_deferred(a.substr(8).to_int() - 1)
 			return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Audio.play_music("music_menu")
+	Audio.stop_ambient()
 	_build()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--autoshot="):
@@ -89,6 +91,8 @@ func _button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(620, 58)
+	b.focus_entered.connect(Audio.sfx.bind("ui_move", -10.0, 1.0, 0.0))
+	b.pressed.connect(Audio.sfx.bind("ui_click", -4.0, 1.0, 0.0))
 	b.add_theme_font_size_override("font_size", 28)
 	b.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.35))

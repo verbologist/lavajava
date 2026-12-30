@@ -28,6 +28,8 @@ var _nozzle: Node3D
 var _spray: CPUParticles3D
 var _crew: Array[Node3D] = []
 var _fire: CPUParticles3D
+var _siren: AudioStreamPlayer3D
+var _spray_snd: AudioStreamPlayer3D
 
 
 func _ready() -> void:
@@ -94,6 +96,8 @@ func _build() -> void:
 	_spray = PropFactory.make_water_spray()
 	_spray.position.z = -0.9
 	_nozzle.add_child(_spray)
+	_siren = Audio.loop_on(self, "siren_loop", -16.0, 9.0)
+	_spray_snd = Audio.loop_on(_nozzle, "spray_loop", -8.0, 9.0)
 
 	var crng := RandomNumberGenerator.new()
 	crng.seed = get_instance_id()
@@ -153,6 +157,11 @@ func _physics_process(delta: float) -> void:
 			_turn_toward(goal, delta, 4.0)
 			_do_spray(goal, delta)
 	_spray.emitting = state == S.SPRAYING
+	var siren_on := state != S.PARKED
+	if _siren.playing != siren_on:
+		_siren.playing = siren_on
+	if _spray_snd.playing != _spray.emitting:
+		_spray_snd.playing = _spray.emitting
 	position.y = level.terrain.get_height(position.x, position.z)
 	_align()
 
@@ -231,6 +240,9 @@ func _check_contact(delta: float) -> void:
 func _wreck() -> void:
 	state = S.WRECKED
 	_spray.emitting = false
+	_siren.stop()
+	_spray_snd.stop()
+	Audio.sfx_at("truck_melt", position, 3.0)
 	_body.material_override = PropFactory.charred_material()
 	_light_red.visible = false
 	_light_blue.visible = false

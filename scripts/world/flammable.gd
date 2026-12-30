@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	match kind:
 		"grass", "bush", "vine":
 			scale = _base_scale * lerpf(1.0, 0.4, k)
-		"hut", "house", "station":
+		"hut", "house", "station", "landmark":
 			scale = _base_scale * Vector3(1.0, lerpf(1.0, 0.6, k), 1.0)
 	if _t >= burn_time:
 		_burn_out()

@@ -12,6 +12,7 @@ var _message: Label
 var _msg_time := 0.0
 var _toast: Label
 var _toast_time := 0.0
+var _sights: Label
 
 
 func setup(level_name: String, index: int = 0, total: int = 1) -> void:
@@ -80,11 +81,21 @@ func setup(level_name: String, index: int = 0, total: int = 1) -> void:
 	add_child(hint)
 
 
+func set_sights(found: int, total: int) -> void:
+	if _sights == null:
+		_sights = _label(22, Color(0.75, 0.95, 1.0))
+		_sights.position = Vector2(24, 152)
+		add_child(_sights)
+	_sights.visible = total > 0
+	_sights.text = "SIGHTS  %d / %d" % [found, total]
+
+
 ## Small notification under the HUD (trucks, helicopters, etc.).
 func toast(text: String, duration: float = 3.0) -> void:
 	if _toast.visible and _toast.text == text:
 		_toast_time = duration
 		return
+	Audio.sfx("ping", -12.0, 1.0, 0.0, 0.3)
 	_toast.text = text
 	_toast.visible = true
 	_toast_time = duration

@@ -80,7 +80,7 @@ static func eyes(parent: Node3D, center: Vector3, spacing: float, r: float) -> A
 
 # ---------------------------------------------------------------- people
 
-static func build_person(root: Node3D, rng: RandomNumberGenerator, firefighter: bool, shirts: Array, toga: bool = false) -> Dictionary:
+static func build_person(root: Node3D, rng: RandomNumberGenerator, firefighter: bool, shirts: Array, toga: bool = false, lei: bool = false, grass_skirt: bool = false) -> Dictionary:
 	var skin: Color = SKIN[rng.randi_range(0, SKIN.size() - 1)]
 	var shirt: Color = Color(0.86, 0.16, 0.1) if firefighter else shirts[rng.randi_range(0, shirts.size() - 1)]
 	var pants: Color = Color(0.18, 0.18, 0.22) if firefighter else PANTS[rng.randi_range(0, PANTS.size() - 1)]
@@ -111,6 +111,15 @@ static func build_person(root: Node3D, rng: RandomNumberGenerator, firefighter: 
 		part(head, cone(0.36, 0.04, 0.36), Color(1.0, 0.82, 0.1), Vector3(0, 0.05, 0.05))
 	else:
 		part(head, sphere(0.26), hair, Vector3(0, 0.12, 0.08), Vector3(1.03, 0.62, 1.0))
+	if lei:
+		var flower_cols := [Color(1, 0.45, 0.7), Color(1, 0.9, 0.3), Color(1, 1, 1), Color(0.75, 0.4, 0.95), Color(1, 0.55, 0.2)]
+		var fc: Color = flower_cols[rng.randi_range(0, flower_cols.size() - 1)]
+		for k in 10:
+			var a := k * TAU / 10.0
+			part(root, sphere(0.06), fc, Vector3(cos(a) * 0.2, 1.37 - absf(sin(a * 0.5)) * 0.08, sin(a) * 0.2 - 0.02))
+	if grass_skirt:
+		part(root, cone(0.42, 0.55, 0.24), Color(0.72, 0.68, 0.3), Vector3(0, 0.6, 0))
+		part(root, cone(0.43, 0.08, 0.43), Color(0.85, 0.35, 0.5), Vector3(0, 0.86, 0))
 	if toga:
 		# Draped sash across the body and a laurel wreath.
 		part(root, capsule(0.07, 1.0), Color(0.75, 0.15, 0.15), Vector3(0, 1.0, -0.12), Vector3.ONE, Vector3(0, 0, 0.7))
@@ -198,9 +207,45 @@ static func build_animal(root: Node3D, kind: String, rng: RandomNumberGenerator)
 			part(root, sphere(0.09), Color.WHITE, Vector3(0, 1.1, 0.65))
 			for i in 4:
 				part(root, sphere(0.05), Color(0.95, 0.9, 0.8), Vector3(rng.randf_range(-0.2, 0.2), 1.2, rng.randf_range(-0.3, 0.4)))
-		"monkey", "snowmonkey":
-			var fur := Color(0.45, 0.3, 0.2) if kind == "monkey" else Color(0.62, 0.56, 0.5)
-			var face := Color(0.95, 0.78, 0.65) if kind == "monkey" else Color(0.95, 0.45, 0.45)
+		"horse":
+			# Small, stocky Icelandic horse with a shaggy mane.
+			var coats := [Color(0.55, 0.35, 0.2), Color(0.9, 0.85, 0.75), Color(0.25, 0.2, 0.18), Color(0.7, 0.5, 0.3)]
+			var coat: Color = coats[rng.randi_range(0, coats.size() - 1)]
+			var mane := coat.darkened(0.5) if coat.get_luminance() > 0.5 else Color(0.92, 0.88, 0.8)
+			d = _quadruped(root, coat, Vector3(0.75, 0.75, 1.5), coat, 0.7, 0.09, coat, 0.26, Vector3(0, 1.75, -0.95))
+			part(root, capsule(0.16, 0.8), coat, Vector3(0, 1.45, -0.75), Vector3.ONE, Vector3(0.7, 0, 0))
+			part(d["head"], sphere(0.18), coat, Vector3(0, -0.12, -0.28), Vector3(0.9, 0.9, 1.4))
+			for i in 4:
+				part(root, sphere(0.13), mane, Vector3(0, 1.55 + i * 0.12, -0.6 - i * 0.1))
+			part(d["head"], sphere(0.14), mane, Vector3(0, 0.22, -0.05), Vector3(1, 0.7, 1.5))
+			part(root, capsule(0.1, 0.8), mane, Vector3(0, 1.0, 0.8), Vector3.ONE, Vector3(-0.4, 0, 0))
+			d["alert_h"] = 2.6
+		"komodo":
+			var scales := Color(0.45, 0.45, 0.35)
+			var legs: Array[Node3D] = []
+			for lz in [-1.0, 1.0]:
+				for lx in [-1.0, 1.0]:
+					var hip := pivot(root, Vector3(lx * 0.35, 0.25, lz * 0.45))
+					part(hip, capsule(0.08, 0.35), scales, Vector3(lx * 0.08, -0.1, 0), Vector3.ONE, Vector3(0, 0, lx * 0.7))
+					legs.append(hip)
+			var body := part(root, sphere(0.5), scales, Vector3(0, 0.35, 0), Vector3(0.7, 0.45, 1.8))
+			part(root, cone(0.22, 1.6, 0.02), scales, Vector3(0, 0.3, 1.5), Vector3.ONE, Vector3(PI * 0.5, 0, 0))
+			var head := pivot(root, Vector3(0, 0.4, -1.05))
+			part(head, sphere(0.22), scales, Vector3.ZERO, Vector3(0.9, 0.65, 1.5))
+			part(head, cone(0.02, 0.35, 0.02), Color(0.9, 0.3, 0.3), Vector3(0, -0.04, -0.45), Vector3.ONE, Vector3(PI * 0.5, 0, 0))
+			var ey := eyes(head, Vector3(0, 0.1, -0.12), 0.12, 0.07)
+			var no_arms: Array[Node3D] = []
+			d = {"legs": legs, "arms": no_arms, "head": head, "body": body, "eyes": ey[0], "pupils": ey[1], "alert_h": 1.3}
+		"monkey", "snowmonkey", "orangutan":
+			var fur := Color(0.45, 0.3, 0.2)
+			var face := Color(0.95, 0.78, 0.65)
+			if kind == "snowmonkey":
+				fur = Color(0.62, 0.56, 0.5)
+				face = Color(0.95, 0.45, 0.45)
+			elif kind == "orangutan":
+				fur = Color(0.78, 0.35, 0.12)
+				face = Color(0.45, 0.32, 0.25)
+				root.scale = Vector3.ONE * 1.35
 			var legs: Array[Node3D] = []
 			for side in [-1.0, 1.0]:
 				var hip := pivot(root, Vector3(side * 0.13, 0.38, 0))
