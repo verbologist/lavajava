@@ -73,15 +73,10 @@ func _physics_process(delta: float) -> void:
 	if p.is_rock:
 		return
 	var d := Vector2(p.position.x - global_position.x, p.position.z - global_position.z).length()
-	if d < radius + p.radius() * 0.4:
-		p.touching_ice = true # water chills and slows lava just like ice
-		if randf() < delta * 4.0:
-			level.puff(p.position + Vector3(0, 0.5, 0), "steam")
-		if erupting:
-			p.hit_cool(30.0 * delta)
-			if p.grounded:
-				p.push(Vector3(0, 13.0, 0) + (p.position - global_position).normalized() * 6.0)
-				level.hud.toast("WHOOSH! The geyser blasts you!")
+	if d < radius + p.radius() * 0.4 and p.grounded:
+		# Any pool of water snuffs the lava out on the spot.
+		level.puff(p.position + Vector3(0, 0.8, 0), "steam")
+		p.quench("geyser" if kind == "geyser" else ("onsen" if kind == "onsen" else "pond"))
 
 
 ## The finale flood boils the water away.

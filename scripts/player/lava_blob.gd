@@ -19,6 +19,7 @@ var is_rock := false
 var auto_drive := false
 var facing := 0.0
 var touching_ice := false  # set each frame by ice blocks we're touching
+var rock_reason := ""      # why we last turned to stone (for the HUD)
 
 var _body: Node3D
 var _mat: ShaderMaterial
@@ -171,6 +172,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 		grounded = true
 
+	# Ponds, lakes and paddies are deadly: still water snuffs lava out instantly.
+	if in_water and position.y <= floor_y + 0.4 and terrain.is_inland_water(position.x, position.z):
+		quench("pond")
+		return
 	if touching_ice:
 		_ice_t = 0.3
 	_ice_t -= delta
@@ -259,6 +264,20 @@ func hit_cool(amount: float) -> void:
 func push(v: Vector3) -> void:
 	velocity = v
 	grounded = false
+
+
+## Instantly cooled solid (oozed into a pond or pool).
+func quench(reason: String = "pond") -> void:
+	if is_rock:
+		return
+	rock_reason = reason
+	heat.value = 0.0
+	velocity = Vector3.ZERO
+	Audio.sfx("steam", 4.0, 0.7, 0.05)
+	Audio.sfx("splash", 0.0, 0.9, 0.05)
+	_steam.restart()
+	_steam.emitting = true
+	_become_rock()
 
 
 func touching_ice_recent() -> bool:

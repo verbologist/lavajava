@@ -170,6 +170,11 @@ func _ready() -> void:
 		cam.pitch = float(_args["campitch"])
 	if _args.has("camdist"):
 		cam.distance = float(_args["camdist"])
+	if _args.has("inpond") and terrain._lakes.size() > 0:
+		var lk: Vector3 = terrain._lakes[0]
+		player.position = Vector3(lk.x + 6.0, terrain.get_height(lk.x + 6.0, lk.y) + 1.0, lk.y)
+		player.auto_drive = false
+		get_tree().create_timer(0.5).timeout.connect(func(): player.push(Vector3(-6.0, 2.0, 0.0)))
 	if _args.has("minivolcano") and _pickups.size() > 0:
 		# Test: stand inland of the first power-up, facing out to sea, and trigger it.
 		var pk := _pickups[0]
@@ -1454,7 +1459,14 @@ func _on_player_rock() -> void:
 	hud.set_lives(lives)
 	state = "rock"
 	_rock_t = ROCK_SECONDS
-	hud.show_message("Cooled to stone!")
+	var why := {
+		"pond": "Fizzled out in a pond!",
+		"onsen": "Even a hot spring is too cold for lava!",
+		"geyser": "Doused by the geyser!",
+	}
+	hud.show_message(why.get(player.rock_reason, "Cooled to stone!"))
+	player.rock_reason = ""
+	puff(player.position + Vector3(0, 1.0, 0), "steam")
 
 
 func _save_screenshot(path: String) -> void:

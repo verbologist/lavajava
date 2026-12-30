@@ -9,6 +9,7 @@ func _ready() -> void:
 	_test_rules()
 	_test_burn_mask()
 	_test_controller()
+	_test_ponds()
 	print("---- %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -99,6 +100,21 @@ func _test_controller() -> void:
 		if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_A:
 			accept_a += 1
 	check(accept_a == 1, "controller events are not duplicated")
+
+
+func _test_ponds() -> void:
+	var t := IslandTerrain.new()
+	t.size = 180.0
+	t.resolution = 180
+	t.noise_seed = 7
+	t.lake_count = 2
+	add_child(t)
+	t.generate(ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RG8)))
+	var lake: Vector3 = t._lakes[0]
+	check(t.is_inland_water(lake.x, lake.y), "a lake counts as a deadly pond")
+	check(not t.is_inland_water(t.size * 0.49, t.size * 0.49), "the open sea is not a pond")
+	check(not t.is_inland_water(0.0, 20.0), "dry land is not a pond")
+	t.queue_free()
 
 
 func _test_burn_mask() -> void:

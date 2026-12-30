@@ -44,7 +44,45 @@ func generate(burn_texture: Texture2D) -> void:
 		for ix in n:
 			var p := _grid_to_world(ix, iz)
 			heights[iz * n + ix] = _sample_shape(p.x, p.y)
+	_mark_ocean()
 	_build_mesh(burn_texture)
+
+
+var ocean := PackedByteArray()  # 1 = water connected to the map edge (sea); inland pools stay 0
+
+
+## Flood-fill from the map border: water reachable from the edge is the ocean.
+func _mark_ocean() -> void:
+	var n := resolution + 1
+	ocean.resize(n * n)
+	ocean.fill(0)
+	var stack: Array[int] = []
+	for i in n:
+		for idx in [i, (n - 1) * n + i, i * n, i * n + n - 1]:
+			if heights[idx] < WATER_LEVEL and ocean[idx] == 0:
+				ocean[idx] = 1
+				stack.append(idx)
+	while not stack.is_empty():
+		var idx: int = stack.pop_back()
+		var ix := idx % n
+		var iz := idx / n
+		for nb in [[ix - 1, iz], [ix + 1, iz], [ix, iz - 1], [ix, iz + 1]]:
+			if nb[0] < 0 or nb[1] < 0 or nb[0] >= n or nb[1] >= n:
+				continue
+			var j: int = nb[1] * n + nb[0]
+			if ocean[j] == 0 and heights[j] < WATER_LEVEL:
+				ocean[j] = 1
+				stack.append(j)
+
+
+## True inside a pond, lake or paddy (water that isn't the sea).
+func is_inland_water(x: float, z: float) -> bool:
+	if get_height(x, z) >= WATER_LEVEL - 0.15:
+		return false
+	var n := resolution + 1
+	var ix := clampi(int(round((x + size * 0.5) / size * resolution)), 0, resolution)
+	var iz := clampi(int(round((z + size * 0.5) / size * resolution)), 0, resolution)
+	return ocean[iz * n + ix] == 0
 
 
 func _grid_to_world(ix: int, iz: int) -> Vector2:
