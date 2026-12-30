@@ -8,6 +8,11 @@ config_version=5
 config/name="LavaJava"
 config/description="You are lava. Ooze across volcanic islands and burn the whole world."
 run/main_scene="res://scenes/main_menu.tscn"
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.1, 0.1, 0.12, 1)
+boot_splash/image="res://assets/brand/lavajava_logo.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
