@@ -17,6 +17,7 @@ var grounded := true
 var in_water := false
 var is_rock := false
 var auto_drive := false
+var bot_dir := Vector3.ZERO   # test-only: steering from the par-timing bot
 var facing := 0.0
 var touching_ice := false  # set each frame by ice blocks we're touching
 var rock_reason := ""      # why we last turned to stone (for the HUD)
@@ -130,6 +131,8 @@ func _physics_process(delta: float) -> void:
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, camera_yaw)
+	if bot_dir != Vector3.ZERO:
+		dir = bot_dir
 	if auto_drive:
 		# Test mode: circle the island at ~32 m from the volcano.
 		var to_c := Vector3(-position.x, 0.0, -position.z)

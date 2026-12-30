@@ -183,6 +183,9 @@ func _ready() -> void:
 
 	if _args.has("autodrive"):
 		player.auto_drive = true
+	if _args.has("parbot"):
+		Engine.time_scale = 4.0
+		Engine.physics_ticks_per_second = 240   # keep physics steps small while fast-forwarding
 	if _args.has("camyaw"):
 		cam.yaw = float(_args["camyaw"])
 	if _args.has("campitch"):
@@ -1209,7 +1212,46 @@ func _update_trucks(delta: float) -> void:
 
 ## At the win threshold the volcano ERUPTS: a fountain of lava, then a flood that
 ## pours down over the whole island and buries everything.
+## Test-only: a greedy player that heads for the nearest unburned thing, for timing par.
+var _bot_t := 0.0
+var _bot_goal: Vector3 = Vector3.INF
+func _parbot(delta: float) -> void:
+	if state in ["won", "lost", "outro"] or (state == "finale" and _finale_t > 0.1):
+		return
+	if state == "playing" and (_play_time > 1800.0):
+		print("PARBOT level=%d TIMEOUT burned=%.1f deaths=%d" % [level_index + 1, percent, _deaths])
+		get_tree().quit()
+		return
+	_bot_t -= delta
+	if _bot_t <= 0.0 or _bot_goal == Vector3.INF or Vector2(player.position.x - _bot_goal.x, player.position.z - _bot_goal.z).length() < 1.5:
+		_bot_t = 1.0
+		var best := INF
+		_bot_goal = Vector3.INF
+		for f in props:
+			if f.state != Flammable.State.FRESH or f.wet > 0.0:
+				continue
+			var d := Vector2(f.position.x - player.position.x, f.position.z - player.position.z).length()
+			if terrain.is_inland_water(f.position.x, f.position.z):
+				continue
+			if d < best:
+				best = d
+				_bot_goal = f.position
+		if _bot_goal == Vector3.INF:   # nothing left standing: sweep unburned ground in a spiral
+			var a := _play_time * 0.7
+			var r := fmod(_play_time * 2.0, world_size * 0.42)
+			_bot_goal = Vector3(cos(a) * r, 0, sin(a) * r)
+	var to := Vector3(_bot_goal.x - player.position.x, 0, _bot_goal.z - player.position.z)
+	# steer away from ponds ahead
+	var ahead := player.position + to.normalized() * 3.0
+	if terrain.is_inland_water(ahead.x, ahead.z):
+		to = to.rotated(Vector3.UP, PI * 0.5)
+	player.bot_dir = to.normalized() if to.length() > 0.2 else Vector3.ZERO
+
+
 func _start_finale() -> void:
+	if _args.has("parbot"):
+		print("PARBOT level=%d time=%.1f deaths=%d" % [level_index + 1, _play_time, _deaths])
+		get_tree().quit()
 	state = "finale"
 	player.invulnerable = true
 	_finale_t = 0.0
@@ -1367,6 +1409,11 @@ func _on_outro_done() -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if _args.has("parbot"):
+		if state == "lost":
+			print("PARBOT level=%d LOST burned=%.1f time=%.1f" % [level_index + 1, percent, _play_time])
+			get_tree().quit()
+		_parbot(delta)
 	var cooling := player.in_water or player.touching_ice_recent()
 	hud.set_heat(player.heat.ratio(), cooling and not player.is_rock)
 	hud.set_burned(percent)
