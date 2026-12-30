@@ -149,6 +149,77 @@ func hide_message() -> void:
 	_msg_time = 0.0
 
 
+## A five-point star polygon (the default font has no star glyph).
+static func make_star(radius: float, color: Color) -> Polygon2D:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var r := radius if k % 2 == 0 else radius * 0.45
+		var a := -PI * 0.5 + k * PI / 5.0
+		pts.append(Vector2(cos(a), sin(a)) * r)
+	var p := Polygon2D.new()
+	p.polygon = pts
+	p.color = color
+	return p
+
+
+## The brew rating card: title, 1-3 stars, and what earned them.
+func show_rating(title: String, stars: int, checks: Array, footer: String) -> void:
+	hide_message()
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.2, 0.11, 0.06, 0.92)
+	sb.set_corner_radius_all(28)
+	sb.border_color = Color(1.0, 0.75, 0.35)
+	sb.set_border_width_all(4)
+	sb.content_margin_left = 48
+	sb.content_margin_right = 48
+	sb.content_margin_top = 30
+	sb.content_margin_bottom = 30
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	panel.add_child(vb)
+	var t := _label(52, Color(1.0, 0.88, 0.55))
+	t.text = title
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	var star_row := Control.new()
+	star_row.custom_minimum_size = Vector2(360, 110)
+	vb.add_child(star_row)
+	for i in 3:
+		var st := make_star(46.0, Color(1.0, 0.8, 0.2) if i < stars else Color(1, 1, 1, 0.18))
+		st.position = Vector2(60 + i * 120, 55)
+		star_row.add_child(st)
+		if i < stars:
+			st.scale = Vector2.ZERO
+			var tw := create_tween()
+			tw.tween_interval(0.35 + i * 0.35)
+			tw.tween_property(st, "scale", Vector2.ONE * 1.25, 0.18).set_trans(Tween.TRANS_BACK)
+			tw.tween_property(st, "scale", Vector2.ONE, 0.12)
+			tw.tween_callback(Audio.sfx.bind("ui_click", -2.0, 1.0 + i * 0.15, 0.0))
+	for c in checks:
+		var l := _label(26, Color(0.75, 1.0, 0.6) if c[1] else Color(1, 1, 1, 0.45))
+		l.text = ("+  " if c[1] else "-  ") + str(c[0])
+		vb.add_child(l)
+	var f := _label(24, Color(1.0, 0.95, 0.85))
+	f.text = footer
+	f.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(f)
+
+
+func set_hud_visible(v: bool) -> void:
+	for c in get_children():
+		if c is CanvasItem:
+			c.visible = v and c != _message and c != _toast or (c == _message and v and _msg_time > 0.0)
+
+
 static func _label(font_size: int, color: Color) -> Label:
 	var l := Label.new()
 	var s := LabelSettings.new()

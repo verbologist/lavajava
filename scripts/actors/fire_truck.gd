@@ -132,7 +132,7 @@ func _choose_target() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if level == null or state == S.WRECKED:
+	if level == null or state == S.WRECKED or level.state in ["intro", "outro"]:
 		return
 	_think -= delta
 	if _think <= 0.0:

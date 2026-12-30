@@ -20,6 +20,7 @@ var auto_drive := false
 var facing := 0.0
 var touching_ice := false  # set each frame by ice blocks we're touching
 var rock_reason := ""      # why we last turned to stone (for the HUD)
+var invulnerable := false  # during the finale eruption nothing can cool the lava
 
 var _body: Node3D
 var _mat: ShaderMaterial
@@ -251,7 +252,7 @@ func on_burned(fuel: float) -> void:
 
 ## Sudden cooling (ice cube hit, fire hose).
 func hit_cool(amount: float) -> void:
-	if is_rock:
+	if is_rock or invulnerable:
 		return
 	heat.value = maxf(0.0, heat.value - amount)
 	_scare = 0.8
@@ -268,7 +269,7 @@ func push(v: Vector3) -> void:
 
 ## Instantly cooled solid (oozed into a pond or pool).
 func quench(reason: String = "pond") -> void:
-	if is_rock:
+	if is_rock or invulnerable:
 		return
 	rock_reason = reason
 	heat.value = 0.0
@@ -286,6 +287,9 @@ func touching_ice_recent() -> bool:
 
 func _become_rock() -> void:
 	if is_rock:
+		return
+	if invulnerable:
+		heat.value = HeatModel.MAX_HEAT
 		return
 	is_rock = true
 	Audio.sfx("stone", -2.0, 0.8, 0.0)

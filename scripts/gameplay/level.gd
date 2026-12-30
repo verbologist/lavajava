@@ -58,6 +58,9 @@ var _boom_t := 0.0
 var _grumble_warned := false
 var _helis: Array[Helicopter] = []
 var _pickups: Array[VolcanoPickup] = []
+var kitchen: Kitchen
+var _play_time := 0.0
+var _deaths := 0
 var _ruins: Array[Node3D] = []        # stone / water landmarks (finale buries or boils them)
 var _sights: Array[Node3D] = []       # everything with a "title" the player can discover
 var _found := {}
@@ -143,6 +146,20 @@ func _ready() -> void:
 	hud.set_lives(lives)
 	hud.show_message("%s\n%s\nClick to grab the mouse" % [data["name"], data["blurb"]], 5.0)
 	hud.set_sights(0, _sights.size())
+
+	# The island lives inside a giant coffee maker on a kitchen counter.
+	kitchen = Kitchen.new()
+	kitchen.machine_kind = data.get("machine", "drip")
+	kitchen.position = Vector3(0, 0, 6000)
+	add_child(kitchen)
+	kitchen.intro_done.connect(_on_intro_done)
+	kitchen.outro_done.connect(_on_outro_done)
+	var test_run := _args.has("autoshot") or _args.has("tour")
+	if (not test_run or _args.has("intro")) and not _args.has("nointro"):
+		state = "intro"
+		hud.set_hud_visible(false)
+		player.set_physics_process(false)
+		kitchen.play_intro()
 
 	var region: String = data.get("region", "hawaii")
 	Audio.play_music("music_" + region)
@@ -1120,6 +1137,8 @@ func _spread_fire() -> void:
 # ---------------------------------------------------------------- game loop
 
 func _physics_process(delta: float) -> void:
+	if state in ["playing", "rock", "finale"]:
+		_play_time += delta
 	if _args.has("godmode"):
 		player.heat.value = HeatModel.MAX_HEAT
 	if state == "playing" and not player.is_rock:
@@ -1190,6 +1209,7 @@ func _update_trucks(delta: float) -> void:
 ## pours down over the whole island and buries everything.
 func _start_finale() -> void:
 	state = "finale"
+	player.invulnerable = true
 	_finale_t = 0.0
 	_flood_r = terrain.crater_radius
 	_flood_max = world_size * 0.72
@@ -1305,16 +1325,42 @@ func _run_finale(delta: float) -> void:
 			puff(at, "smoke")
 		cam.shake = maxf(cam.shake, 0.85)
 	if _finale_t > 15.0:
-		state = "won"
+		# The eruption has heated the coffee: back out to the kitchen to watch it brew.
+		state = "outro"
 		Audio.drive_loop(_rumble_snd, 0.0, -4.0, 1.0)
-		Audio.stop_music(0.5)
-		Audio.sfx("win", -2.0, 1.0, 0.0)
-		GameState.complete(level_index)
-		if level_index < Levels.count() - 1:
-			var next := Levels.get_level(level_index + 1)
-			hud.show_message("%s\n\nPress Enter (or A) to travel to\n%s" % [data["win"], next["name"]])
-		else:
-			hud.show_message("%s\nYou are the ultimate lava!\n\nPress Enter (or A) for the menu" % data["win"])
+		hud.set_hud_visible(false)
+		kitchen.play_outro()
+
+
+func _on_intro_done() -> void:
+	cam.cam.current = true
+	state = "playing"
+	player.set_physics_process(true)
+	hud.set_hud_visible(true)
+	hud.show_message("%s\n%s\nClick to grab the mouse" % [data["name"], data["blurb"]], 5.0)
+
+
+func _on_outro_done() -> void:
+	state = "won"
+	Audio.stop_music(0.5)
+	Audio.sfx("win", -2.0, 1.0, 0.0)
+	GameState.complete(level_index)
+	var par: float = data.get("par", 480.0)
+	var no_melt := _deaths == 0
+	var fast := _play_time <= par
+	var stars := 1 + (1 if no_melt else 0) + (1 if fast else 0)
+	GameState.record_stars(level_index, stars)
+	var checks := [
+		["Brewed!", true],
+		["No meltdowns", no_melt],
+		["Under %d:%02d (you: %d:%02d)" % [int(par) / 60, int(par) % 60, int(_play_time) / 60, int(_play_time) % 60], fast],
+		["Sights seen: %d / %d" % [_found.size(), _sights.size()], _found.size() == _sights.size()],
+	]
+	var footer := "Press Enter (or A) for the menu"
+	if level_index < Levels.count() - 1:
+		footer = "Press Enter (or A) to travel to %s" % Levels.get_level(level_index + 1)["name"]
+	hud.set_hud_visible(true)
+	hud.show_rating("%s: Brewed!" % data.get("coffee", "Coffee"), stars, checks, footer)
 
 
 func _process(delta: float) -> void:
@@ -1437,6 +1483,11 @@ func _update_arrow(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state == "intro" and (event.is_action_pressed("confirm") or event.is_action_pressed("hop") or event.is_action_pressed("ui_accept")):
+		kitchen.skip()
+		return
+	if state == "outro":
+		return
 	if event.is_action_pressed("confirm"):
 		if state == "won":
 			if level_index < Levels.count() - 1:
@@ -1455,6 +1506,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_player_rock() -> void:
+	_deaths += 1
 	lives -= 1
 	hud.set_lives(lives)
 	state = "rock"

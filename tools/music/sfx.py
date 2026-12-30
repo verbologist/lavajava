@@ -176,6 +176,16 @@ def build_all(out):
         one(f"sfx_boom_{v + 1}", out, build, 120, loudness_db=-11.0 if muffled else -10.0,
             eq_opts={"highpass": 30.0, "bass_boost_db": 4.0, "bass_hz": 90.0, "lowpass": 900.0 if muffled else None})
 
+    def brew(s):  # coffee maker gurgle: bubbles + trickle + soft hiss
+        inst(s, 0, BUBBLES, 110)
+        inst(s, 1, STREAM, 80)
+        inst(s, 2, BREATH, 60)
+        for k in range(8):
+            s.note(0, k * 1.0 + (k % 3) * 0.2, 0.9, 60 + (k * 5) % 9, 100, human=False)
+        s.note(1, 0, 8.5, 74, 80, human=False, legato=1.0)
+        s.note(2, 0, 8.5, 90, 50, human=False, legato=1.0)
+    one("sfx_brew_loop", out, brew, 120, loop_beats=8)
+
     def steam(s):
         inst(s, 0, BREATH, 120)
         inst(s, 1, REV_CYMBAL, 70)

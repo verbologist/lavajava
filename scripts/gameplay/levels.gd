@@ -40,6 +40,7 @@ static func all() -> Array:
 			"ice_blocks": 0, "vineyards": 0,
 			"win": "Hawaii is yours!",
 			"region": "hawaii", "leis": true, "rainbow": true,
+			"coffee": "Kona Coffee", "machine": "drip", "par": 360.0,
 			"landmarks": ["luau", "pineapple_field", "surf_shack", "canoes", "hula_stage", "shave_ice", "lei_stand"],
 		},
 		{
@@ -63,6 +64,7 @@ static func all() -> Array:
 			"ice_blocks": 14, "vineyards": 0,
 			"win": "Iceland is steaming!",
 			"region": "iceland", "aurora": true, "sun_energy": 0.8,
+			"coffee": "Iced Coffee (thawed!)", "machine": "iced", "par": 420.0,
 			"landmarks": ["turf_houses", "geyser", "geyser", "longship", "fish_racks", "lighthouse"],
 		},
 		{
@@ -87,6 +89,7 @@ static func all() -> Array:
 			"ruins": ["amphitheater", "temple", "colonnade", "arch"], "pasta": true, "togas": 0.35,
 			"win": "Bella! Italy is ablaze!",
 			"region": "italy",
+			"coffee": "Espresso", "machine": "moka", "par": 480.0,
 			"landmarks": ["pizzeria", "leaning_tower", "lemon_grove"],
 		},
 		{
@@ -110,6 +113,7 @@ static func all() -> Array:
 			"ice_blocks": 6, "vineyards": 0,
 			"win": "The cone is conquered!",
 			"region": "japan",
+			"coffee": "Hot Canned Coffee", "machine": "vending", "par": 540.0,
 			"landmarks": ["castle", "sushi", "ramen_stand", "koi_pond", "onsen", "zen_garden", "vending"],
 		},
 		{
@@ -133,6 +137,7 @@ static func all() -> Array:
 			"ice_blocks": 0, "vineyards": 0,
 			"win": "THE WHOLE WORLD IS BURNED!",
 			"region": "indonesia",
+			"coffee": "Kopi Tubruk from Java", "machine": "kopi", "par": 600.0,
 			"landmarks": ["rice_terraces", "gamelan", "batik", "satay", "wayang", "rafflesia", "rafflesia"],
 		},
 	]
