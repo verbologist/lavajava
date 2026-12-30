@@ -57,6 +57,7 @@ var _steam_t := 0.0
 var _boom_t := 0.0
 var _grumble_warned := false
 var _helis: Array[Helicopter] = []
+var _pickups: Array[VolcanoPickup] = []
 var _ruins: Array[Node3D] = []        # stone / water landmarks (finale buries or boils them)
 var _sights: Array[Node3D] = []       # everything with a "title" the player can discover
 var _found := {}
@@ -111,6 +112,7 @@ func _ready() -> void:
 	_spawn_vineyards()
 	_spawn_natural_ice()
 	_spawn_animals()
+	_spawn_powerups()
 
 	# Start just below the crater, facing out over the island.
 	var sz := terrain.crater_radius + 7.0
@@ -149,7 +151,7 @@ func _ready() -> void:
 	_rumble_snd = Audio.loop_2d(self, "rumble_loop", "Eruption")
 	_make_sky_extras()
 
-	for i in int(data["trucks"]):
+	for i in (0 if _args.has("notrucks") else int(data["trucks"])):
 		_spawn_truck()
 	_trucks_started = true
 	for i in int(data["helis"]):
@@ -168,6 +170,18 @@ func _ready() -> void:
 		cam.pitch = float(_args["campitch"])
 	if _args.has("camdist"):
 		cam.distance = float(_args["camdist"])
+	if _args.has("minivolcano") and _pickups.size() > 0:
+		# Test: stand inland of the first power-up, facing out to sea, and trigger it.
+		var pk := _pickups[0]
+		var out := Vector3(pk.position.x, 0, pk.position.z).normalized()
+		var sp := pk.position + out * 8.0 + Vector3(-out.z, 0, out.x) * 12.0
+		player.position = Vector3(sp.x, terrain.get_height(sp.x, sp.z) + 1.0, sp.z)
+		cam.yaw = atan2(out.x, out.z)   # camera sits out over the sea, looking back up the river
+		cam.pitch = -0.75
+		cam.distance = 34.0
+		get_tree().create_timer(1.5).timeout.connect(func():
+			spawn_mini_volcano(pk.position, pk.river)
+			pk.queue_free())
 	if _args.has("nearruins") and _ruins.size() > 0:
 		var rp := _ruins[0].position
 		var off := rp.normalized() * 22.0
@@ -874,6 +888,86 @@ func is_land(x: float, z: float) -> bool:
 	return terrain.get_height(x, z) > 0.35
 
 
+## Mini-volcano power-ups: placed where a lava river can run all the way to the sea.
+func _spawn_powerups() -> void:
+	var want: int = data.get("powerups", 1)  # one per island: a treat, not a shortcut
+	var area := world_size * 0.4
+	var placed: Array[Vector3] = []
+	for t in 800:
+		if placed.size() >= want:
+			break
+		var x := _rng.randf_range(-area, area)
+		var z := _rng.randf_range(-area, area)
+		var h := terrain.get_height(x, z)
+		if h < 4.0 or h > 16.0 or Vector2(x, z).length() < terrain.crater_radius + 22.0:
+			continue
+		if not _spot_ok(x, z, 4.0, 16.0, 0.35, 5.0):
+			continue
+		var ok := true
+		for o in placed:
+			if Vector2(o.x - x, o.z - z).length() < 45.0:
+				ok = false
+		if not ok:
+			continue
+		var river := MiniVolcano.compute_path(terrain, Vector3(x, h, z), _rng.randf() * 10.0)
+		if river.size() < 12 or river[river.size() - 1].y > -0.3:
+			continue
+		var pk := VolcanoPickup.new()
+		pk.level = self
+		pk.river = river
+		pk.position = Vector3(x, h, z)
+		_actors_root.add_child(pk)
+		_pickups.append(pk)
+		placed.append(Vector3(x, h, z))
+
+
+func spawn_mini_volcano(pos: Vector3, river: PackedVector3Array) -> void:
+	var mv := MiniVolcano.new()
+	mv.level = self
+	mv.path = river
+	mv.position = Vector3(pos.x, 0.0, pos.z)
+	add_child(mv)
+
+
+## Sets everything burnable within r alight (lava flows, lava bombs).
+func ignite_radius(pos: Vector3, r: float) -> void:
+	var c := _cell_of(pos)
+	var reach := int(ceil((r + 4.0) / HASH_CELL))
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var key := Vector2i(c.x + dx, c.y + dz)
+			if not _hash.has(key):
+				continue
+			for p: Flammable in _hash[key]:
+				if p.state == Flammable.State.FRESH and Vector2(p.position.x - pos.x, p.position.z - pos.z).length() < r + p.radius:
+					p.wet = 0.0
+					_ignite(p, false)
+
+
+## People and animals near danger run for it (and hop if it's right under them).
+func scare_near(pos: Vector3, r: float) -> void:
+	for c in critters:
+		if not is_instance_valid(c):
+			continue
+		var away := Vector3(c.position.x - pos.x, 0, c.position.z - pos.z)
+		var d := away.length()
+		if d < 4.0:
+			c.hot_foot(away)
+		elif d < r:
+			c.panic_now(away, 3.0)
+
+
+## Fire trucks and ice caught by a lava flow melt.
+func melt_near(pos: Vector3, r: float) -> void:
+	for t in trucks:
+		if not t.is_wrecked() and Vector2(t.position.x - pos.x, t.position.z - pos.z).length() < r + 2.0:
+			t.melt()
+	for n in _actors_root.get_children():
+		if n is IceCube and Vector2(n.position.x - pos.x, n.position.z - pos.z).length() < r + 1.0:
+			puff(n.position, "steam")
+			n.queue_free()
+
+
 ## Only the two trucks nearest the lava chase it; the rest keep fighting fires.
 func may_chase(t: FireTruck) -> bool:
 	var d := t.position.distance_to(player.position)
@@ -1021,6 +1115,8 @@ func _spread_fire() -> void:
 # ---------------------------------------------------------------- game loop
 
 func _physics_process(delta: float) -> void:
+	if _args.has("godmode"):
+		player.heat.value = HeatModel.MAX_HEAT
 	if state == "playing" and not player.is_rock:
 		var r := player.heat.burn_radius()
 		if player.grounded and not player.in_water:
@@ -1364,9 +1460,6 @@ func _on_player_rock() -> void:
 func _save_screenshot(path: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
-	var tp := []
-	for t in trucks:
-		tp.append("(%d,%d)" % [t.position.x, t.position.z])
-	print("Trucks at: ", " ".join(tp))
+	print("Power-ups placed: ", _pickups.size())
 	print("Saved screenshot: ", path, "  (", Engine.get_frames_per_second(), " fps, burned ",
 		snappedf(percent, 0.1), "%, props ", props.size(), ", critters ", critters.size(), ")")

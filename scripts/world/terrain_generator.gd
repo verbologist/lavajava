@@ -144,6 +144,22 @@ func apply_palette(p: Dictionary) -> void:
 		material.set_shader_parameter("snow_height", p["snow_height"])
 
 
+## Raise a mini-volcano cone into the height field (gameplay height; the cone has its own mesh).
+func add_bulge(x: float, z: float, radius: float) -> void:
+	var n := resolution + 1
+	var step := size / resolution
+	var x0 := maxi(0, int((x - radius + size * 0.5) / step))
+	var x1 := mini(resolution, int((x + radius + size * 0.5) / step) + 1)
+	var z0 := maxi(0, int((z - radius + size * 0.5) / step))
+	var z1 := mini(resolution, int((z + radius + size * 0.5) / step) + 1)
+	for iz in range(z0, z1 + 1):
+		for ix in range(x0, x1 + 1):
+			var p := _grid_to_world(ix, iz)
+			var rad := Vector2(p.x - x, p.y - z).length()
+			if rad < radius:
+				heights[iz * n + ix] += MiniVolcano.bulge(rad)
+
+
 ## Bilinear height at a world position.
 func get_height(x: float, z: float) -> float:
 	var n := resolution + 1
