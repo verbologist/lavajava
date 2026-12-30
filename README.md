@@ -2,7 +2,7 @@
 
 <p align="center"><b>You are lava. Every island lives inside a coffee maker.<br>Burn the island, erupt the volcano, and brew the coffee.</b></p>
 
-<p align="center"><a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-windows.exe"><b>⬇ Download for Windows (v2.0)</b></a> · <a href="https://github.com/verbologist/lavajava/releases">All releases</a></p>
+<p align="center"><a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-windows.exe"><b>⬇ Windows</b></a> · <a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-macos.zip"><b>⬇ macOS</b></a> · <a href="https://github.com/verbologist/lavajava/releases">All releases</a></p>
 
 ![The café menu: five LavaJava coffee makers, each holding a miniature island](docs/screenshots/menu.jpg)
 
@@ -52,9 +52,10 @@ The game also has Settings (volumes, mouse sensitivity, invert camera, fullscree
 
 ## Running it
 
-- **Play:** download the `.exe` from [Releases](https://github.com/verbologist/lavajava/releases) and run it. It's a single file with no installer. Windows SmartScreen may warn because the game isn't code-signed; choose *More info → Run anyway*.
+- **Windows:** download the `.exe` from [Releases](https://github.com/verbologist/lavajava/releases) and run it. It's a single file with no installer. SmartScreen may warn because the game isn't code-signed; choose *More info → Run anyway*.
+- **macOS:** download the `.zip` from [Releases](https://github.com/verbologist/lavajava/releases), unzip it and move `LavaJava.app` to Applications. It runs natively on Apple Silicon and Intel Macs. The app isn't notarized by Apple, so the first launch is blocked: open *System Settings → Privacy & Security* and click *Open Anyway* (or run `xattr -cr /Applications/LavaJava.app` in Terminal).
 - **From source:** open the folder in [Godot 4.8](https://godotengine.org) and press Play.
-- **Build the .exe:** `godot --headless --export-release "Windows Desktop" build/LavaJava.exe` (needs Godot's Windows export templates).
+- **Build:** `godot --headless --export-release "Windows Desktop" build/LavaJava.exe` or `godot --headless --export-release "macOS" build/LavaJava-mac.zip` (needs Godot's export templates).
 - **Tests:** `godot --headless --path . res://tests/test_runner.tscn`
 
 ## Credits
