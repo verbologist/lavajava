@@ -80,11 +80,14 @@ static func eyes(parent: Node3D, center: Vector3, spacing: float, r: float) -> A
 
 # ---------------------------------------------------------------- people
 
-static func build_person(root: Node3D, rng: RandomNumberGenerator, firefighter: bool, shirts: Array) -> Dictionary:
+static func build_person(root: Node3D, rng: RandomNumberGenerator, firefighter: bool, shirts: Array, toga: bool = false) -> Dictionary:
 	var skin: Color = SKIN[rng.randi_range(0, SKIN.size() - 1)]
 	var shirt: Color = Color(0.86, 0.16, 0.1) if firefighter else shirts[rng.randi_range(0, shirts.size() - 1)]
 	var pants: Color = Color(0.18, 0.18, 0.22) if firefighter else PANTS[rng.randi_range(0, PANTS.size() - 1)]
 	var hair: Color = HAIR[rng.randi_range(0, HAIR.size() - 1)]
+	if toga:
+		shirt = Color(0.97, 0.95, 0.9)
+		pants = skin
 
 	var legs: Array[Node3D] = []
 	for side in [-1.0, 1.0]:
@@ -108,6 +111,14 @@ static func build_person(root: Node3D, rng: RandomNumberGenerator, firefighter: 
 		part(head, cone(0.36, 0.04, 0.36), Color(1.0, 0.82, 0.1), Vector3(0, 0.05, 0.05))
 	else:
 		part(head, sphere(0.26), hair, Vector3(0, 0.12, 0.08), Vector3(1.03, 0.62, 1.0))
+	if toga:
+		# Draped sash across the body and a laurel wreath.
+		part(root, capsule(0.07, 1.0), Color(0.75, 0.15, 0.15), Vector3(0, 1.0, -0.12), Vector3.ONE, Vector3(0, 0, 0.7))
+		part(root, cone(0.3, 0.35, 0.24), Color(0.97, 0.95, 0.9), Vector3(0, 0.55, 0))
+		var wreath := TorusMesh.new()
+		wreath.inner_radius = 0.22
+		wreath.outer_radius = 0.28
+		part(head, wreath, Color(0.3, 0.6, 0.2), Vector3(0, 0.12, 0), Vector3.ONE, Vector3(-0.15, 0, 0))
 	var ey := eyes(head, Vector3(0, 0.03, -0.2), 0.09, 0.07)
 	var mouth := part(head, sphere(0.05), Color(0.35, 0.08, 0.06), Vector3(0, -0.11, -0.225), Vector3(1.2, 0.5, 0.5))
 	return {"legs": legs, "arms": arms, "head": head, "body": body, "eyes": ey[0], "pupils": ey[1], "mouth": mouth, "alert_h": 2.4}

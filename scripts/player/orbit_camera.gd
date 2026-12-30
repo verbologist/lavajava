@@ -14,6 +14,7 @@ var pitch := -0.38
 var distance := 9.0
 var cam: Camera3D
 var _idle := 0.0
+var shake := 0.0  # 0..1, decays; eruptions set it
 
 
 func _ready() -> void:
@@ -67,6 +68,8 @@ func _process(delta: float) -> void:
 	if terrain:
 		var floor_h := maxf(terrain.get_height(cam_pos.x, cam_pos.z), IslandTerrain.WATER_LEVEL) + 1.2
 		cam_pos.y = maxf(cam_pos.y, floor_h)
-	cam.global_position = cam_pos
-	cam.look_at(global_position, Vector3.UP)
+	shake = move_toward(shake, 0.0, delta * 0.6)
+	var jolt := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * shake * 0.9
+	cam.global_position = cam_pos + jolt
+	cam.look_at(global_position + jolt * 0.5, Vector3.UP)
 	target.camera_yaw = yaw

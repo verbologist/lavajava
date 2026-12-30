@@ -120,6 +120,16 @@ func _physics_process(delta: float) -> void:
 				visible = false
 
 
+## Fly away for good (the volcano is erupting).
+func flee() -> void:
+	if state == S.WAITING:
+		delay = 1e9
+		_timer = 1e9
+		return
+	_leave()
+	_timer = 1e9
+
+
 func _leave() -> void:
 	state = S.LEAVING
 	var a := rng.randf() * TAU

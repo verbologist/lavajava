@@ -19,6 +19,8 @@ const PARAMS := {
 	"hut": [14.0, 5.0, 2.0, 5.0, 5.0, 2.6, 1.8],
 	"house": [16.0, 6.0, 2.6, 6.0, 6.0, 3.0, 2.5],
 	"station": [30.0, 8.0, 3.8, 7.0, 8.0, 4.0, 3.0],
+	"pasta_rack": [6.0, 3.0, 1.2, 3.5, 3.0, 1.4, 1.2],
+	"spaghetti": [25.0, 7.0, 2.6, 5.0, 6.0, 3.0, 3.0],
 }
 
 
@@ -421,6 +423,146 @@ static func _station_mesh() -> ArrayMesh:
 	return m
 
 
+# ---------------------------------------------------------------- Italy: pasta!
+
+static func _pasta_rack_mesh() -> ArrayMesh:
+	if _cache.has("pasta_rack"):
+		return _cache["pasta_rack"]
+	var wood := _mat("rack_wood", Color(0.55, 0.38, 0.22))
+	var pasta := _mat("pasta", Color(0.98, 0.84, 0.45), 0.6)
+	var along_x := Basis(Vector3(0, 0, 1), PI * 0.5)
+	var parts := []
+	for sx in [-1.3, 1.3]:
+		parts.append([_cone(0.06, 1.9, 0.06, 6), _t(Vector3(sx, 0.95, 0)), wood])
+	var strand := _cone(0.018, 0.75, 0.018, 4)
+	for row in 2:
+		var y := 1.75 - row * 0.85
+		parts.append([_cone(0.04, 2.7, 0.04, 6), Transform3D(along_x, Vector3(0, y, 0)), wood])
+		for i in 22:
+			var x := -1.15 + i * 0.11
+			parts.append([strand, _t(Vector3(x, y - 0.38, (i % 3 - 1) * 0.03)), pasta])
+	var m := _merge(parts)
+	_cache["pasta_rack"] = m
+	return m
+
+
+## A giant spaghetti-and-meatballs monument for the village plaza.
+static func _spaghetti_mesh() -> ArrayMesh:
+	if _cache.has("spaghetti"):
+		return _cache["spaghetti"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	var marble := _mat("marble", Color(0.92, 0.89, 0.82), 0.5)
+	var plate := _mat("plate", Color(0.98, 0.98, 0.96), 0.2)
+	var pasta := _mat("pasta", Color(0.98, 0.84, 0.45), 0.6)
+	var meat := _mat("meatball", Color(0.5, 0.22, 0.13), 0.8)
+	var sauce := _mat("sauce", Color(0.82, 0.12, 0.07), 0.35)
+	var basil := _mat("basil", Color(0.2, 0.6, 0.2), 0.6)
+	var fork := _mat("chrome", Color(0.75, 0.76, 0.8), 0.3)
+	var parts := [
+		box(Vector3(2.6, 1.0, 2.6), Vector3(0, 0.5, 0), marble),
+		[_cone(2.3, 0.15, 2.3, 32), _t(Vector3(0, 1.08, 0)), plate],
+	]
+	for i in 9:
+		var t := TorusMesh.new()
+		t.inner_radius = rng.randf_range(0.35, 0.8)
+		t.outer_radius = t.inner_radius + 0.12
+		t.rings = 24
+		t.ring_segments = 8
+		var b := Basis(Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(0.2, 1.2))
+		parts.append([t, Transform3D(b, Vector3(rng.randf_range(-0.5, 0.5), 1.4 + i * 0.12, rng.randf_range(-0.5, 0.5))), pasta])
+	parts.append([_sphere(0.7, 20, 10), _t(Vector3(0, 2.4, 0), Vector3(1.2, 0.45, 1.2)), sauce])
+	for i in 3:
+		var a := i * TAU / 3.0
+		parts.append([_sphere(0.42, 16, 8), _t(Vector3(cos(a) * 0.55, 2.45, sin(a) * 0.55)), meat])
+	parts.append([_sphere(0.15, 8, 4), _t(Vector3(0.1, 2.85, 0.1), Vector3(1.5, 0.4, 1)), basil])
+	var tilt := Basis(Vector3(1, 0, 0.3).normalized(), 0.45)
+	parts.append([_cone(0.07, 3.2, 0.07, 8), Transform3D(tilt, Vector3(0.3, 3.6, -0.5)), fork])
+	for i in 3:
+		parts.append([_cone(0.04, 0.8, 0.02, 6), Transform3D(tilt, Vector3(0.3 + (i - 1) * 0.12, 2.0, 0.2) + tilt.y * -0.3), fork])
+	var m := _merge(parts)
+	_cache["spaghetti"] = m
+	return m
+
+
+# ---------------------------------------------------------------- Pompeii-style Roman ruins (stone, don't burn)
+
+static func _column(parts: Array, pos: Vector3, h: float, mat: Material) -> void:
+	parts.append(box(Vector3(1.0, 0.25, 1.0), pos + Vector3(0, 0.12, 0), mat))
+	parts.append([_cone(0.4, h, 0.36, 14), _t(pos + Vector3(0, 0.25 + h * 0.5, 0)), mat])
+	if h > 3.5:
+		parts.append(box(Vector3(1.0, 0.3, 1.0), pos + Vector3(0, 0.25 + h + 0.15, 0), mat))
+
+
+static func make_ruin(kind: String, rng: RandomNumberGenerator) -> Node3D:
+	var marble := _mat("marble", Color(0.92, 0.89, 0.82), 0.5)
+	var stone := _mat("ruin_stone", Color(0.8, 0.74, 0.64), 0.85)
+	var brick := _mat("ruin_brick", Color(0.72, 0.45, 0.32), 0.9)
+	var parts := []
+	var radius := 6.0
+	match kind:
+		"temple":
+			radius = 8.0
+			parts.append(box(Vector3(12.0, 0.4, 8.0), Vector3(0, 0.2, 0), stone))
+			parts.append(box(Vector3(11.2, 0.4, 7.2), Vector3(0, 0.6, 0), stone))
+			parts.append(box(Vector3(10.4, 0.4, 6.4), Vector3(0, 1.0, 0), marble))
+			for i in 6:
+				for row in [-1.0, 1.0]:
+					if rng.randf() < 0.2:
+						continue
+					var h := 5.0 if rng.randf() < 0.6 else rng.randf_range(1.0, 3.2)
+					_column(parts, Vector3(-4.5 + i * 1.8, 1.2, row * 2.6), h, marble)
+			parts.append(box(Vector3(6.0, 0.7, 1.0), Vector3(-1.8, 6.9, -2.6), marble))
+			var ped := PrismMesh.new()
+			ped.size = Vector3(5.0, 1.6, 1.0)
+			parts.append([ped, _t(Vector3(-2.2, 8.1, -2.6)), marble])
+		"colonnade":
+			for i in 8:
+				var h := 4.5 if rng.randf() < 0.5 else rng.randf_range(0.8, 3.0)
+				_column(parts, Vector3(-7.0 + i * 2.0, 0, 0), h, marble)
+			var lying := Basis(Vector3(0, 0, 1), PI * 0.5) * Basis(Vector3(0, 1, 0), rng.randf())
+			for k in 2:
+				parts.append([_cone(0.4, 3.5, 0.36, 14), Transform3D(Basis(Vector3(0, 1, 0), rng.randf() * TAU) * lying, Vector3(-3.0 + k * 6.0, 0.4, 2.8)), marble])
+			for k in 4:
+				parts.append(box(Vector3(0.9, 0.6, 0.6), Vector3(rng.randf_range(-7, 7), 0.3, rng.randf_range(-3, 3)), stone))
+			radius = 9.0
+		"arch":
+			parts.append(box(Vector3(1.8, 6.0, 2.0), Vector3(-2.8, 3.0, 0), brick))
+			parts.append(box(Vector3(1.8, 6.0, 2.0), Vector3(2.8, 3.0, 0), brick))
+			parts.append(box(Vector3(7.4, 1.6, 2.2), Vector3(0, 6.8, 0), stone))
+			parts.append(box(Vector3(3.0, 0.8, 0.1), Vector3(0, 6.8, -1.12), marble))
+			var t := TorusMesh.new()
+			t.inner_radius = 1.9
+			t.outer_radius = 2.4
+			t.rings = 24
+			parts.append([t, Transform3D(Basis(Vector3(1, 0, 0), PI * 0.5), Vector3(0, 5.2, 0)), brick])
+			for k in 3:
+				parts.append(box(Vector3(rng.randf_range(2, 4), rng.randf_range(0.8, 2.0), 0.7), Vector3(rng.randf_range(-6, 6), 0.5, rng.randf_range(3, 5)), brick))
+		_: # amphitheater ring of arches, partly collapsed
+			radius = 14.0
+			var segs := 18
+			for i in segs:
+				if rng.randf() < 0.25:
+					continue
+				var a := i * TAU / segs
+				var p := Vector3(cos(a), 0, sin(a)) * 12.0
+				var rot := Basis(Vector3.UP, -a + PI * 0.5)
+				var h := 5.0 if rng.randf() < 0.65 else rng.randf_range(1.5, 3.5)
+				parts.append([BoxMesh.new(), Transform3D(rot * Basis.from_scale(Vector3(1.2, h, 1.6)), p + Vector3(0, h * 0.5, 0)), brick])
+				if h > 4.0:
+					parts.append([BoxMesh.new(), Transform3D(rot * Basis.from_scale(Vector3(4.2, 0.9, 1.7)), p + Vector3(0, h + 0.45, 0)), stone])
+			for i in 3:
+				var tier := _cone(10.5 - i * 1.6, 0.6, 10.5 - i * 1.6, 36)
+				parts.append([tier, _t(Vector3(0, 0.3 + i * 0.6, 0)), stone])
+			parts.append([_cone(6.0, 0.62, 6.0, 36), _t(Vector3(0, 0.31, 0)), _mat("arena_sand", Color(0.86, 0.76, 0.55))])
+	var root := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _merge(parts)
+	root.add_child(mi)
+	root.set_meta("radius", radius)
+	return root
+
+
 ## Creates a configured Flammable prop of the given kind.
 static func make(kind: String, rng: RandomNumberGenerator, style: String = "") -> Flammable:
 	var p := Flammable.new()
@@ -444,6 +586,10 @@ static func make(kind: String, rng: RandomNumberGenerator, style: String = "") -
 				mi.mesh = _house_mesh(style, rng.randi_range(0, 3))
 		"station":
 			mi.mesh = _station_mesh()
+		"pasta_rack":
+			mi.mesh = _pasta_rack_mesh()
+		"spaghetti":
+			mi.mesh = _spaghetti_mesh()
 		_:
 			var tm: Array = _tree_meshes(kind, rng.randi_range(0, 2))
 			mi.mesh = tm[0]
@@ -625,6 +771,32 @@ static func make_water_spray() -> CPUParticles3D:
 	p.scale_amount_curve = _grow_curve()
 	p.color_ramp = _ramp([Color(0.8, 0.92, 1.0, 0.95), Color(0.6, 0.85, 1.0, 0.6), Color(0.9, 0.95, 1.0, 0.0)], [0.0, 0.6, 1.0])
 	return p
+
+
+## The finale: a towering fountain of lava from the crater.
+static func make_eruption() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 280
+	p.lifetime = 3.2
+	p.mesh = _particle_quad("fire_quad", true, 0.9)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 3.0
+	p.direction = Vector3.UP
+	p.spread = 22.0
+	p.gravity = Vector3(0, -22.0, 0)
+	p.initial_velocity_min = 22.0
+	p.initial_velocity_max = 38.0
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 3.5
+	p.color_ramp = _ramp(
+		[Color(1.0, 0.95, 0.6, 1.0), Color(1.0, 0.55, 0.1, 1.0), Color(0.9, 0.2, 0.03, 0.8), Color(0.25, 0.06, 0.02, 0.0)],
+		[0.0, 0.35, 0.75, 1.0])
+	return p
+
+
+## Stone that got buried in lava (Pompeii!): dark crust with a faint glow.
+static func lava_coat_material() -> StandardMaterial3D:
+	return emissive("lava_coat", Color(0.16, 0.08, 0.05), 0.25)
 
 
 static func make_embers() -> CPUParticles3D:

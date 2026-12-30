@@ -57,6 +57,15 @@ func _animate(_delta: float, _moving: float, _panicking: bool) -> void:
 	pass
 
 
+## Standing on lava: keep hopping like the ground is a frying pan.
+func hot_foot(away: Vector3) -> void:
+	panic_now(away, 4.0)
+	if _hop_y <= 0.01:
+		_vy = 7.0 + rng.randf() * 3.0
+		if rng.randf() < 0.3:
+			_spin = TAU
+
+
 func panic_now(dir: Vector3, seconds: float = 5.0) -> void:
 	_panic = seconds
 	if dir.length() > 0.01:

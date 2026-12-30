@@ -45,8 +45,15 @@ var _arrow: MeshInstance3D
 var _arrow_t := 0.0
 var _arrow_target := Vector3.ZERO
 var _arrow_on := false
-var _finale_queue: Array[Flammable] = []
 var _finale_t := 0.0
+var _flood_r := -1.0
+var _flood_max := 100.0
+var _flood_order: Array = []
+var _flood_idx := 0
+var _fountain: CPUParticles3D
+var _steam_t := 0.0
+var _helis: Array[Helicopter] = []
+var _ruins: Array[Node3D] = []
 var _elapsed := 0.0
 var _args := {}
 
@@ -85,6 +92,7 @@ func _ready() -> void:
 	add_child(_actors_root)
 
 	_build_villages()
+	_spawn_ruins()
 	_spawn_forests()
 	_spawn_vineyards()
 	_spawn_natural_ice()
@@ -127,6 +135,7 @@ func _ready() -> void:
 		h.delay = float(_args.get("helidelay", data["heli_delay"])) + i * 12.0
 		h.rng.seed = _rng.randi()
 		_actors_root.add_child(h)
+		_helis.append(h)
 
 	if _args.has("autodrive"):
 		player.auto_drive = true
@@ -136,8 +145,16 @@ func _ready() -> void:
 		cam.pitch = float(_args["campitch"])
 	if _args.has("camdist"):
 		cam.distance = float(_args["camdist"])
+	if _args.has("nearruins") and _ruins.size() > 0:
+		var rp := _ruins[0].position
+		var off := rp.normalized() * 22.0
+		player.position = Vector3(rp.x + off.x, terrain.get_height(rp.x + off.x, rp.z + off.z) + 1.0, rp.z + off.z)
+		cam.yaw = atan2(off.x, off.z)
+	if _args.has("nearvillage") and _village_centers.size() > 0:
+		var vc := _village_centers[0] + Vector3(0, 0, 9)
+		player.position = Vector3(vc.x, terrain.get_height(vc.x, vc.z) + 1.0, vc.z)
 	if _args.has("nearstation") and station:
-		var sp := station_pos + (station_pos - _village_centers[0]).normalized() * 0.0 + Vector3(18, 0, 0)
+		var sp := station_pos + Vector3(18, 0, 0)
 		player.position = Vector3(sp.x, terrain.get_height(sp.x, sp.z) + 1.0, sp.z)
 		player.heat.value = 40.0
 	if _args.has("startat"):
@@ -271,7 +288,68 @@ func _spot_ok(x: float, z: float, min_h: float, max_h: float, max_slope: float, 
 	for b in _buildings:
 		if Vector2(b.position.x - x, b.position.z - z).length() < clearance + b.radius:
 			return false
+	for r in _ruins:
+		if Vector2(r.position.x - x, r.position.z - z).length() < clearance + float(r.get_meta("radius")):
+			return false
 	return true
+
+
+## Stone ruins of an ancient Roman city (Italy). They don't burn — the finale buries them.
+func _spawn_ruins() -> void:
+	var kinds: Array = data.get("ruins", [])
+	var area := world_size * 0.4
+	for kind: String in kinds:
+		var ruin := PropFactory.make_ruin(kind, _rng)
+		var r: float = ruin.get_meta("radius")
+		for t in 400:
+			var x := _rng.randf_range(-area, area)
+			var z := _rng.randf_range(-area, area)
+			if Vector2(x, z).length() < terrain.volcano_radius * 0.7:
+				continue
+			if not _spot_ok(x, z, 1.2, 14.0, 0.18, r + 2.0):
+				continue
+			var flat := true
+			for a in 8:
+				var px := x + cos(a * TAU / 8.0) * r
+				var pz := z + sin(a * TAU / 8.0) * r
+				var ph := terrain.get_height(px, pz)
+				if ph < 0.8 or absf(ph - terrain.get_height(x, z)) > 2.5:
+					flat = false
+					break
+			if not flat:
+				continue
+			ruin.position = Vector3(x, terrain.get_height(x, z) - 0.3, z)
+			ruin.rotation.y = _rng.randf() * TAU
+			_props_root.add_child(ruin)
+			_ruins.append(ruin)
+			burn.paint_dirt(x, z, r + 1.5)
+			if kind == "amphitheater":
+				_add_sign("POMPEII", Vector3(x, 0, z) + Vector3(cos(ruin.rotation.y), 0, sin(ruin.rotation.y)) * (r + 3.0))
+			break
+
+
+func _add_sign(text: String, p: Vector3) -> void:
+	var board := Node3D.new()
+	board.position = Vector3(p.x, terrain.get_height(p.x, p.z), p.z)
+	board.rotation.y = atan2(p.x, p.z) # face away from the volcano, toward visitors
+	var mi := MeshInstance3D.new()
+	var wood := PropFactory._mat("sign_wood", Color(0.5, 0.34, 0.2))
+	mi.mesh = PropFactory.merge([
+		[PropFactory._cone(0.1, 2.4, 0.1, 6), PropFactory._t(Vector3(-1.2, 1.2, 0)), wood],
+		[PropFactory._cone(0.1, 2.4, 0.1, 6), PropFactory._t(Vector3(1.2, 1.2, 0)), wood],
+		PropFactory.box(Vector3(3.2, 1.0, 0.15), Vector3(0, 2.1, 0), PropFactory._mat("sign_face", Color(0.95, 0.9, 0.78))),
+	])
+	board.add_child(mi)
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 96
+	label.pixel_size = 0.008
+	label.modulate = Color(0.45, 0.12, 0.08)
+	label.position = Vector3(0, 2.1, 0.09)
+	board.add_child(label)
+	_props_root.add_child(board)
+	_ruins.append(board)
+	board.set_meta("radius", 2.0)
 
 
 func _add_prop(kind: String, x: float, z: float, style: String = "") -> Flammable:
@@ -362,6 +440,8 @@ func _spawn_natural_ice() -> void:
 			var want_high := i % 2 == 0 and snow_h < 100.0
 			if h < 1.0 or (want_high and h < snow_h - 4.0):
 				continue
+			if Vector2(x, z).length() < terrain.crater_radius + 22.0:
+				continue # keep the start area (just below the crater) ice-free
 			if not _spot_ok(x, z, 1.0, 60.0, 0.5, 4.0):
 				continue
 			for k in _rng.randi_range(2, 4):
@@ -505,6 +585,17 @@ func _build_village(vi: int, c: Vector3) -> void:
 				burn.paint_dirt(q.x, q.z, 1.6)
 		ring_r += 8.5
 
+	if data.get("pasta", false):
+		# Giant spaghetti monument in the plaza, pasta drying racks around it.
+		var s := _add_prop("spaghetti", c.x, c.z)
+		s.scale = Vector3.ONE * 1.6
+		for k in 3:
+			var a := _rng.randf() * TAU / 3.0 + k * TAU / 3.0
+			var rp := c + Vector3(cos(a), 0, sin(a)) * 6.0
+			if terrain.get_height(rp.x, rp.z) > 0.8:
+				var rack := _add_prop("pasta_rack", rp.x, rp.z)
+				rack.rotation.y = a
+
 	var people: int = data["villagers"] + placed / 3
 	for i in people:
 		var a := _rng.randf() * TAU
@@ -529,6 +620,7 @@ func _spawn_villager(p: Vector3, home_pos: Vector3, firefighter: bool) -> Villag
 	v.home = home_pos
 	v.firefighter = firefighter
 	v.shirts = data["shirts"]
+	v.toga = _rng.randf() < float(data.get("togas", 0.0))
 	v.rng.seed = _rng.randi()
 	v.position = Vector3(p.x, terrain.get_height(p.x, p.z), p.z)
 	_actors_root.add_child(v)
@@ -687,6 +779,8 @@ func _ignite(p: Flammable, by_player: bool) -> void:
 	burn.paint(p.position.x, p.position.z, p.ground_burn)
 	if by_player:
 		player.on_burned(p.fuel)
+	if p.kind == "spaghetti" and state == "playing":
+		hud.toast("Mamma mia! The giant spaghetti is overcooked!")
 	if p == station and not _station_lost:
 		_station_lost = true
 		hud.toast("FIRE STATION BURNING! No more fire trucks!")
@@ -758,28 +852,101 @@ func _update_trucks(delta: float) -> void:
 		hud.toast("A new fire truck leaves the station! (Burn the station to stop them)")
 
 
-## At the win threshold the volcano erupts and torches everything that is left.
+## At the win threshold the volcano ERUPTS: a fountain of lava, then a flood that
+## pours down over the whole island and buries everything.
 func _start_finale() -> void:
 	state = "finale"
-	_finale_queue.clear()
-	for p in props:
-		if p.state == Flammable.State.FRESH:
-			_finale_queue.append(p)
-	_finale_queue.shuffle()
-	hud.show_message("ERUPTION!\nThe volcano finishes the job!", 3.5)
 	_finale_t = 0.0
+	_flood_r = terrain.crater_radius
+	_flood_max = world_size * 0.72
+	_flood_order = props.duplicate()
+	_flood_order.sort_custom(func(a, b): return Vector2(a.position.x, a.position.z).length() < Vector2(b.position.x, b.position.z).length())
+	_flood_idx = 0
+	hud.show_message("ERUPTION!", 3.0)
+	cam.shake = 1.0
+	var top := terrain.get_height(0.0, 0.0)
+	_fountain = PropFactory.make_eruption()
+	_fountain.position = Vector3(0, top + 1.0, 0)
+	add_child(_fountain)
+	_fountain.emitting = true
+	var plume := PropFactory.make_smoke(4.0, 40)
+	plume.position = Vector3(0, top + 8.0, 0)
+	add_child(plume)
+	plume.emitting = true
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.45, 0.1)
+	flash.light_energy = 3.0
+	flash.omni_range = 40.0
+	flash.position = Vector3(0, top + 10.0, 0)
+	add_child(flash)
+	for h in _helis:
+		h.flee()
 
 
 func _run_finale(delta: float) -> void:
 	_finale_t += delta
-	var batch := maxi(4, _finale_queue.size() / 60)
-	for i in batch:
-		if _finale_queue.is_empty():
+	player.heat.value = HeatModel.MAX_HEAT # the lava is unstoppable now
+
+	# 1 s of fountain, then the flood races down the slopes and spreads to the coast.
+	var k := clampf((_finale_t - 1.0) / 10.0, 0.0, 1.0)
+	_flood_r = lerpf(terrain.crater_radius, _flood_max, k * k * (3.0 - 2.0 * k))
+	var glow := 1.0
+	if _finale_t > 11.5:
+		glow = clampf(1.0 - (_finale_t - 11.5) / 3.5, 0.0, 1.0)
+	terrain.material.set_shader_parameter("flood_radius", _flood_r)
+	terrain.material.set_shader_parameter("flood_glow", glow)
+	if k < 1.0:
+		cam.shake = maxf(cam.shake, 0.45)
+	if _finale_t > 10.0 and _fountain:
+		_fountain.emitting = false
+	cam.distance = lerpf(cam.distance, 34.0, 1.0 - exp(-0.8 * delta))
+	cam.pitch = lerpf(cam.pitch, -0.75, 1.0 - exp(-0.8 * delta))
+
+	# Everything the front reaches goes up in flames.
+	var front := _flood_r - 3.0
+	while _flood_idx < _flood_order.size():
+		var p: Flammable = _flood_order[_flood_idx]
+		if Vector2(p.position.x, p.position.z).length() > front:
 			break
-		var p: Flammable = _finale_queue.pop_back()
 		p.wet = 0.0
-		_ignite(p, false)
-	if _finale_queue.is_empty() and _finale_t > 4.0:
+		if p.state == Flammable.State.FRESH:
+			_ignite(p, false)
+		_flood_idx += 1
+	for c in critters:
+		if not is_instance_valid(c):
+			continue
+		var away := Vector3(c.position.x, 0, c.position.z)
+		var d := away.length()
+		if d < front:
+			c.hot_foot(away)
+		elif d < _flood_r + 18.0:
+			c.panic_now(away, 3.0)
+	for t in trucks:
+		if not t.is_wrecked() and Vector2(t.position.x, t.position.z).length() < front:
+			t.melt()
+	for n in _actors_root.get_children():
+		if n is IceCube and Vector2(n.position.x, n.position.z).length() < front:
+			puff(n.position, "steam")
+			n.queue_free()
+	for r in _ruins:
+		if not r.has_meta("coated") and Vector2(r.position.x, r.position.z).length() < front:
+			r.set_meta("coated", true)
+			for mi in r.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = PropFactory.lava_coat_material()
+
+	# Lava hitting the sea makes huge clouds of steam.
+	_steam_t -= delta
+	if _steam_t <= 0.0 and k < 1.0:
+		_steam_t = 0.1
+		for i in 4:
+			var a := _rng.randf() * TAU
+			var x := cos(a) * _flood_r
+			var z := sin(a) * _flood_r
+			var h := terrain.get_height(x, z)
+			if h > -1.5 and h < 0.5:
+				puff(Vector3(x, 0.5, z), "steam")
+
+	if _finale_t > 15.0:
 		state = "won"
 		GameState.complete(level_index)
 		if level_index < Levels.count() - 1:

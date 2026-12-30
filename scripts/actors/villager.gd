@@ -4,10 +4,11 @@ extends Critter
 
 var firefighter := false
 var shirts: Array = [Color(0.9, 0.4, 0.4)]
+var toga := false
 
 
 func _build(root: Node3D) -> void:
-	parts = CreatureKit.build_person(root, rng, firefighter, shirts)
+	parts = CreatureKit.build_person(root, rng, firefighter, shirts, toga and not firefighter)
 	walk_speed = rng.randf_range(1.2, 1.8)
 	run_speed = 6.8 if firefighter else rng.randf_range(5.2, 6.4)
 	panic_range = 13.0

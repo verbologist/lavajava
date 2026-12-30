@@ -250,5 +250,11 @@ func _stop_fire() -> void:
 		_fire.emitting = false
 
 
+## Swallowed by the finale lava flood.
+func melt() -> void:
+	if state != S.WRECKED:
+		_wreck()
+
+
 func is_wrecked() -> bool:
 	return state == S.WRECKED

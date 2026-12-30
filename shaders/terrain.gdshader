@@ -10,6 +10,9 @@ uniform vec3 char_color : source_color = vec3(0.07, 0.05, 0.045);
 uniform vec3 snow_color : source_color = vec3(0.95, 0.97, 1.0);
 uniform vec3 dirt_color : source_color = vec3(0.76, 0.6, 0.42);
 uniform float snow_height = 999.0;
+// Finale lava flood: radius from the volcano (< 0 = off) and how molten it is (1 = molten, 0 = cooled crust).
+uniform float flood_radius = -1.0;
+uniform float flood_glow = 1.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -90,8 +93,35 @@ void fragment() {
 	float dirt = smoothstep(0.25, 0.6, texture(burn_mask, uv).g + (edge_noise - 0.5) * 0.3);
 	col = mix(col, dirt_color * (0.9 + n * 0.2), dirt);
 
-	ALBEDO = mix(col, char_color, b);
+	vec3 albedo = mix(col, char_color, b);
 	float pulse = 0.65 + 0.35 * sin(TIME * 2.0 + world_pos.x * 0.3 + world_pos.z * 0.2);
-	EMISSION = vec3(1.0, 0.32, 0.04) * (cracks * b * 2.2 * pulse + front * 0.9);
-	ROUGHNESS = mix(0.92, 0.7, b);
+	vec3 emission = vec3(1.0, 0.32, 0.04) * (cracks * b * 2.2 * pulse + front * 0.9);
+	float rough = mix(0.92, 0.7, b);
+
+	// Finale: a river of lava pours out of the volcano and floods the whole island.
+	if (flood_radius > 0.0) {
+		float dc = length(world_pos.xz);
+		float lobes = (fbm(world_pos.xz * 0.045 + vec2(3.1, 7.7)) - 0.5) * 26.0;
+		float reach = dc + lobes;
+		float flood = (1.0 - smoothstep(flood_radius - 5.0, flood_radius + 1.0, reach)) * smoothstep(-0.6, 0.2, h);
+		vec2 outward = normalize(world_pos.xz + vec2(0.001));
+		float flow = fbm(world_pos.xz * 0.16 - outward * TIME * 1.6);
+		// Crust thickens as the lava cools.
+		float crust_at = mix(0.25, 0.46, flood_glow);
+		float crust = smoothstep(crust_at, crust_at + 0.12, flow);
+		vec3 molten = mix(vec3(0.85, 0.12, 0.01), vec3(1.0, 0.42, 0.06), smoothstep(0.25, 0.5, flow));
+		vec3 lava_albedo = mix(molten * 0.3, vec3(0.1, 0.045, 0.03), crust);
+		vec3 lava_emit = molten * (1.0 - crust) * 0.75;
+		vec3 cooled_emit = vec3(1.0, 0.32, 0.04) * cracks * 2.2 * pulse;
+		albedo = mix(albedo, mix(char_color, lava_albedo, flood_glow), flood);
+		emission = mix(emission, mix(cooled_emit, lava_emit, flood_glow), flood);
+		rough = mix(rough, mix(0.7, 0.35, flood_glow), flood);
+		// Blazing leading edge.
+		float edge = smoothstep(5.0, 0.0, abs(reach - flood_radius + 2.0)) * flood_glow * smoothstep(-0.6, 0.2, h);
+		emission += vec3(1.0, 0.45, 0.08) * edge * 1.2;
+	}
+
+	ALBEDO = albedo;
+	EMISSION = emission;
+	ROUGHNESS = rough;
 }

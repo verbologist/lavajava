@@ -63,7 +63,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "Italy · Bay of Naples",
-			"blurb": "Vineyards, olive groves and terracotta towns. Watch for fire crews!",
+			"blurb": "Vineyards, pasta and the ruins of an ancient Roman city. History repeats!",
 			"size": 235.0, "seed": 33,
 			"volcano_height": 30.0, "volcano_radius": 40.0,
 			"lakes": 1, "lake_radius": Vector2(9.0, 12.0),
@@ -80,6 +80,7 @@ static func all() -> Array:
 			"animals": ["goat", "sheep"], "animal_count": 28,
 			"trucks": 2, "helis": 2, "heli_delay": 25.0,
 			"ice_blocks": 0, "vineyards": 6,
+			"ruins": ["amphitheater", "temple", "colonnade", "arch"], "pasta": true, "togas": 0.35,
 			"win": "Bella! Italy is ablaze!",
 		},
 		{

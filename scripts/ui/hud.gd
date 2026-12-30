@@ -58,6 +58,9 @@ func setup(level_name: String, index: int = 0, total: int = 1) -> void:
 	_message.anchor_bottom = 1.0
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.offset_left = 120
+	_message.offset_right = -120
 	_message.visible = false
 	add_child(_message)
 
