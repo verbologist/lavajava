@@ -65,6 +65,8 @@ func _build() -> void:
 		var locked := i >= GameState.unlocked
 		var b := _button("%d.   %s" % [i + 1, d["name"]] + ("     (locked)" if locked else ""))
 		b.disabled = locked
+		if locked:
+			b.focus_mode = Control.FOCUS_NONE # controller navigation skips locked regions
 		b.tooltip_text = d["blurb"]
 		b.pressed.connect(GameState.start.bind(i))
 		vb.add_child(b)
@@ -76,7 +78,7 @@ func _build() -> void:
 	vb.add_child(quit)
 
 	var hint := Hud._label(18, Color(1, 1, 1, 0.8))
-	hint.text = "Burn %d%% of a region to set off the finale eruption and unlock the next." % int(GameRules.WIN_PERCENT) + "\n   In game: M = menu, R = restart.   (F5 here unlocks every region)"
+	hint.text = "Burn %d%% of a region to set off the finale eruption and unlock the next." % int(GameRules.WIN_PERCENT) + "\nController: D-pad / stick to choose, A to start.  In game: Back = menu.\n   In game: M = menu, R = restart.   (F5 here unlocks every region)"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(hint)
 	if first:

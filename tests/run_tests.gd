@@ -8,6 +8,7 @@ func _initialize() -> void:
 	_test_heat()
 	_test_rules()
 	_test_burn_mask()
+	_test_controller()
 	print("---- %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -67,6 +68,27 @@ func _test_levels() -> void:
 		check(missing.is_empty(), "region %d (%s) has all settings %s" % [i + 1, d.get("name", "?"), str(missing)])
 	var first := Levels.get_level(0)
 	check(first["helis"] <= Levels.get_level(4)["helis"], "difficulty ramps up (more helicopters later)")
+
+
+func _joy(button: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	return e
+
+
+func _test_controller() -> void:
+	InputSetup.ensure()
+	InputSetup.ensure() # calling twice must not duplicate events
+	check(InputMap.action_has_event("ui_accept", _joy(JOY_BUTTON_A)), "A button selects menu options")
+	check(InputMap.action_has_event("ui_down", _joy(JOY_BUTTON_DPAD_DOWN)), "D-pad navigates menus")
+	check(InputMap.action_has_event("hop", _joy(JOY_BUTTON_A)), "A button hops in game")
+	check(InputMap.action_has_event("confirm", _joy(JOY_BUTTON_A)), "A button continues after win/lose")
+	check(InputMap.action_has_event("menu", _joy(JOY_BUTTON_BACK)), "Back button opens the menu")
+	var accept_a := 0
+	for e in InputMap.action_get_events("ui_accept"):
+		if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_A:
+			accept_a += 1
+	check(accept_a == 1, "controller events are not duplicated")
 
 
 func _test_burn_mask() -> void:

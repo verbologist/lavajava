@@ -69,7 +69,7 @@ func setup(level_name: String, index: int = 0, total: int = 1) -> void:
 	add_child(_toast)
 
 	var hint := _label(16, Color(1, 1, 1, 0.85))
-	hint.text = "WASD / left stick: ooze    Mouse / right stick: camera    Space / A: hop    Click: capture mouse    Esc: release    R: restart    M: menu"
+	hint.text = "WASD / left stick: ooze    Mouse / right stick: camera    Space / A: hop    Click: capture mouse    Esc: release    R: restart    M / Back: menu"
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 24

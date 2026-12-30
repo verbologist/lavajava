@@ -736,7 +736,7 @@ func _physics_process(delta: float) -> void:
 				hud.hide_message()
 			else:
 				state = "lost"
-				hud.show_message("The island survived...\n\nPress Enter to try again\nM for menu")
+				hud.show_message("The island survived...\n\nPress Enter (or A) to try again\nM for menu")
 
 	_update_trucks(delta)
 
@@ -784,9 +784,9 @@ func _run_finale(delta: float) -> void:
 		GameState.complete(level_index)
 		if level_index < Levels.count() - 1:
 			var next := Levels.get_level(level_index + 1)
-			hud.show_message("%s\n\nPress Enter to travel to\n%s" % [data["win"], next["name"]])
+			hud.show_message("%s\n\nPress Enter (or A) to travel to\n%s" % [data["win"], next["name"]])
 		else:
-			hud.show_message("%s\nYou are the ultimate lava!\n\nPress Enter for the menu" % data["win"])
+			hud.show_message("%s\nYou are the ultimate lava!\n\nPress Enter (or A) for the menu" % data["win"])
 
 
 func _process(delta: float) -> void:
