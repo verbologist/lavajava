@@ -736,7 +736,7 @@ func _physics_process(delta: float) -> void:
 				hud.hide_message()
 			else:
 				state = "lost"
-				hud.show_message("The island survived...\n\nPress Enter (or A) to try again\nM for menu")
+				hud.show_message("The island survived...\n\nPress Enter (or A) to try again\nM / Back for menu")
 
 	_update_trucks(delta)
 
