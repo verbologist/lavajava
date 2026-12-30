@@ -140,11 +140,15 @@ func _ready() -> void:
 	_arrow.visible = false
 	add_child(_arrow)
 
+	if TouchControls.active:
+		var touch := TouchControls.new()
+		touch.camera = cam
+		add_child(touch)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(data["name"], level_index, Levels.count())
 	hud.set_lives(lives)
-	hud.show_message("%s\n%s\nClick to grab the mouse" % [data["name"], data["blurb"]], 5.0)
+	hud.show_message("%s\n%s%s" % [data["name"], data["blurb"], "" if TouchControls.active else "\nClick to grab the mouse"], 5.0)
 	hud.set_sights(0, _sights.size())
 
 	# The island lives inside a giant coffee maker on a kitchen counter.
@@ -1381,7 +1385,7 @@ func _on_intro_done() -> void:
 	state = "playing"
 	player.set_physics_process(true)
 	hud.set_hud_visible(true)
-	hud.show_message("%s\n%s\nClick to grab the mouse" % [data["name"], data["blurb"]], 5.0)
+	hud.show_message("%s\n%s%s" % [data["name"], data["blurb"], "" if TouchControls.active else "\nClick to grab the mouse"], 5.0)
 
 
 func _on_outro_done() -> void:

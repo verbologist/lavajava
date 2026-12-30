@@ -11,6 +11,7 @@ var settings := {"music": 0.8, "sfx": 1.0, "mouse": 1.0, "invert_y": false, "ful
 
 
 func _ready() -> void:
+	TouchControls.active = TouchControls.wanted()
 	var cf := ConfigFile.new()
 	if cf.load(SAVE_PATH) == OK:
 		unlocked = clampi(int(cf.get_value("progress", "unlocked", 1)), 1, Levels.count())

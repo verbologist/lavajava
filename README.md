@@ -2,7 +2,7 @@
 
 <p align="center"><b>You are lava. Every island lives inside a coffee maker.<br>Burn the island, erupt the volcano, and brew the coffee.</b></p>
 
-<p align="center"><a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-windows.exe"><b>⬇ Windows</b></a> · <a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-macos.zip"><b>⬇ macOS</b></a> · <a href="https://github.com/verbologist/lavajava/releases">All releases</a></p>
+<p align="center"><a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-windows.exe"><b>⬇ Windows</b></a> · <a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-macos.zip"><b>⬇ macOS</b></a> · <a href="https://github.com/verbologist/lavajava/releases/download/v2.0/LavaJava-v2.0-android.apk"><b>⬇ Android</b></a> · <a href="https://github.com/verbologist/lavajava/releases">All releases</a></p>
 
 ![The café menu: five LavaJava coffee makers, each holding a miniature island](docs/screenshots/menu.jpg)
 
@@ -41,12 +41,12 @@ When the island is burned, you're back in the kitchen and the machine brews for 
 
 ## Controls
 
-| | Keyboard and mouse | Xbox controller |
-|---|---|---|
-| Ooze | WASD | Left stick |
-| Camera | Mouse (click to capture) | Right stick |
-| Hop | Space | A |
-| Restart / menu | R / M | Back (menu) |
+| | Keyboard and mouse | Xbox controller | Touch (Android) |
+|---|---|---|---|
+| Ooze | WASD | Left stick | Left thumb (joystick appears under it) |
+| Camera | Mouse (click to capture) | Right stick | Drag with right thumb |
+| Hop | Space | A | HOP button |
+| Restart / menu | R / M | Back (menu) | ☰ button (menu) |
 
 The game also has Settings (volumes, mouse sensitivity, invert camera, fullscreen) and Credits screens.
 
@@ -54,8 +54,9 @@ The game also has Settings (volumes, mouse sensitivity, invert camera, fullscree
 
 - **Windows:** download the `.exe` from [Releases](https://github.com/verbologist/lavajava/releases) and run it. It's a single file with no installer. SmartScreen may warn because the game isn't code-signed; choose *More info → Run anyway*.
 - **macOS:** download the `.zip` from [Releases](https://github.com/verbologist/lavajava/releases), unzip it and move `LavaJava.app` to Applications. It runs natively on Apple Silicon and Intel Macs. The app isn't notarized by Apple, so the first launch is blocked: open *System Settings → Privacy & Security* and click *Open Anyway* (or run `xattr -cr /Applications/LavaJava.app` in Terminal).
+- **Android:** download the `.apk` from [Releases](https://github.com/verbologist/lavajava/releases) on your phone and open it. Android will ask you to allow your browser or file manager to *install unknown apps*. Needs Android 7.0 or later on a 64-bit phone or tablet with Vulkan graphics.
 - **From source:** open the folder in [Godot 4.8](https://godotengine.org) and press Play.
-- **Build:** `godot --headless --export-release "Windows Desktop" build/LavaJava.exe` or `godot --headless --export-release "macOS" build/LavaJava-mac.zip` (needs Godot's export templates).
+- **Build:** `godot --headless --export-release "Windows Desktop" build/LavaJava.exe` or `godot --headless --export-release "macOS" build/LavaJava-mac.zip`, or `"Android" build/LavaJava.apk` (needs Godot's export templates; Android also needs Java 17, the Android SDK and a signing key).
 - **Tests:** `godot --headless --path . res://tests/test_runner.tscn`
 
 ## Credits

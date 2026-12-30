@@ -178,7 +178,7 @@ func _build_ui() -> void:
 	quit.pressed.connect(get_tree().quit)
 	buttons.add_child(quit)
 	var hint := Hud._label(16, Color(1, 1, 1, 0.7))
-	hint.text = "Left / Right or D-pad to choose  -  Enter or A to brew  -  S settings  -  C credits  -  F5 unlocks every coffee"
+	hint.text = "Tap  <  >  to choose a coffee, then Brew!" if TouchControls.active else "Left / Right or D-pad to choose  -  Enter or A to brew  -  S settings  -  C credits  -  F5 unlocks every coffee"
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.anchor_right = 1.0

@@ -28,6 +28,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if TouchControls.active and (event is InputEventMouse):
+		return   # on touchscreens, look comes from TouchControls (touches also arrive as fake mouse events)
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens: float = MOUSE_SENS * float(GameState.settings["mouse"])
 		var inv := -1.0 if GameState.settings["invert_y"] else 1.0
