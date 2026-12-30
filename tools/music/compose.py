@@ -9,6 +9,9 @@ Sources (melodies are public domain):
   Sōran Bushi         - Japanese folk song; melody per ja.wikipedia score
   Á Sprengisandi      - Sigvaldi Kaldalóns (1881-1946); melody/chords per
                         Die Klingende Brücke lead sheet (1749)
+  Aloha ʻOe           - Liliʻuokalani (1884 edition, public domain, via IMSLP)
+  Rasa Sayang         - folk tune (Maluku); melody per IMSLP sheet by Stefan
+                        Adams, licensed CC BY 4.0
 """
 import io
 import os
@@ -428,32 +431,65 @@ def iceland():
     return s, t
 
 
-# ======================================================================= HAWAII (interim: LavaJava theme, island style)
+def seq(notes, start=0.0):
+    """[(length, midi or None), ...] -> melody events from `start`; returns (events, end)."""
+    out, t = [], start
+    for ln, p in notes:
+        if p is not None:
+            out.append((t, ln, [p]))
+        t += ln
+    return out, t
+
+
+# ======================================================================= HAWAII — Aloha ʻOe
+
+# Transcribed from the public-domain 1884 edition (H.R.H. Liliʻuokalani), G major.
+ALOHA_PICKUP = [(0.5, 62), (0.5, 67)]
+ALOHA_VERSE = [
+    (1.5, 71), (0.5, 69), (0.5, 67), (0.5, 66), (0.5, 67), (0.5, 64),
+    (2, 62), (1, None), (1, 71),
+    (1.5, 69), (0.5, 68), (0.5, 69), (0.5, 69), (0.5, 72), (0.5, 71),
+    (3, 69), (0.5, 62), (0.5, 67),
+    (1.5, 71), (0.5, 69), (0.5, 67), (0.5, 66), (0.5, 67), (0.5, 64),
+    (2, 62), (1, None), (0.5, 62), (0.5, 62),
+    (1, 64), (0.5, 69), (0.5, 67), (0.5, 66), (0.5, 71), (0.5, 69), (0.5, 66),
+    (2.5, 67), (0.5, 67), (0.5, 67), (0.5, 66)]          # last three = chorus pickup "A-lo-ha"
+ALOHA_CHORUS = [
+    (1, 64), (1, 67), (0.5, 72), (0.5, 64), (0.5, 64), (0.5, 64),
+    (1, 62), (1, 67), (0.5, 74), (0.5, 67), (1, 67),
+    (0.5, 66), (0.5, 66), (0.5, 66), (0.5, 67), (0.5, 69), (0.5, 68), (0.5, 69), (0.5, 72),
+    (2, 71), (1, 67), (0.5, None), (0.5, 66),
+    (1, 64), (1, 67), (1.5, 72), (0.5, 64),
+    (0.5, 62), (0.5, 62), (0.5, 67), (0.5, 67), (1.5, 71), (0.5, 67),
+    (1.5, 66), (0.5, 67), (0.5, 71), (0.5, 69), (1, 66),
+    (4, 67)]
+ALOHA_VERSE_CH = ["G", "G", "D7", "D7", "G", "G", ("C", "D7"), "G"]
+ALOHA_CHORUS_CH = ["C", "G", "D7", "G", "C", "G", "D7", "G"]
+
 
 def hawaii():
-    s = Song(116, seed=51, swing=0.18)
-    setup(s, 0, HAWAIIAN_GTR, 106, 56, 50)
+    s = Song(108, seed=51, swing=0.16)
+    setup(s, 0, HAWAIIAN_GTR, 108, 56, 50)
     setup(s, 1, UKULELE, 96, 74, 35)
-    setup(s, 2, ACOUSTIC_BASS, 100, 64, 20)
-    setup(s, 3, STEEL_DRUMS, 74, 36, 45)
+    setup(s, 2, ACOUSTIC_BASS, 102, 64, 20)
+    setup(s, 3, STEEL_DRUMS, 80, 36, 45)
     setup(s, 4, VIBES, 66, 90, 55)
-    setup(s, 5, WHISTLE, 0, 64, 40)
+    setup(s, 5, MARIMBA, 74, 28, 40)
     drums_setup(s, 92)
-    key = 5  # F
-    A = ["F", "Dm", "Bb", "C7", "F", "D7", "Gm7", "C7"]
-    B = ["Bb", "Bb", "F", "D7", "G7", "G7", "C7", "C7"]
-    th, th_len = theme(key, octave=72)
 
     def comp(t0, chs, big):
         for i, c in enumerate(chs):
             b0 = t0 + i * 4
-            vo = voicing(c, 67, 4)
-            s.chord(1, b0, 0.4, vo, 92, strum=0.02)
-            for k in (0.5, 1.5, 2.5, 3.5):           # island off-beat "chunks"
-                s.chord(1, b0 + k, 0.25, vo, 78, strum=0.012)
-            r = bass_note(c, 36)
-            for k, off in enumerate((0, 7, 12, 7)):
-                s.note(2, b0 + k, 0.8, r + off, 100 if k % 2 == 0 else 84)
+            halves = c if isinstance(c, tuple) else (c, c)
+            for h, cc in enumerate(halves):
+                vo = voicing(cc, 67, 4)
+                h0 = b0 + h * 2
+                s.chord(1, h0, 0.4, vo, 92, strum=0.02)
+                for k in (0.5, 1.5):                     # island off-beat "chunks"
+                    s.chord(1, h0 + k, 0.25, vo, 78, strum=0.012)
+                r = bass_note(cc, 36)
+                s.note(2, h0, 0.9, r, 102)
+                s.note(2, h0 + 1, 0.9, r + 7, 86)
             s.hit(M.CONGA_LO, b0, 90)
             s.hit(M.CONGA_HI, b0 + 1.5, 74)
             s.hit(M.CONGA_MUTE, b0 + 2.5, 70)
@@ -462,89 +498,125 @@ def hawaii():
                 s.hit(M.SHAKER, b0 + k * 0.5, 70 if k % 2 else 52)
             if big:
                 s.hit(M.KICK, b0, 90)
-                s.hit(M.CLAP, b0 + 1, 74)
-                s.hit(M.CLAP, b0 + 3, 78)
+                s.hit(M.CLAP, b0 + 1, 72)
+                s.hit(M.CLAP, b0 + 3, 76)
 
-    def slide_lead(events, at, vel=104):
+    def slide(events, at, vel=106):
         for t, d, ps in events:
             for p in ps:
-                s.bend(0, -1.0, at + t - 0.02)
+                s.bend(0, -1.0 if d >= 1 else -0.5, at + t - 0.03)
                 s.note(0, at + t, d, p, vel, legato=1.0)
-                s.bend(0, 0.0, at + t + 0.12)
+                s.bend(0, 0.0, at + t + (0.14 if d >= 1 else 0.06))
 
     t = 0.0
-    place(s, 4, th, t, vel=80, octave=0)
-    comp(t, A, False)
+    th, th_len = theme(7, octave=67)                     # LavaJava theme in G
+    place(s, 5, th, t, vel=90)
+    place(s, 4, th, t, vel=58, octave=1)
+    comp(t, ["G", "Em", "C", "D7"] * 2, False)
     t += th_len
     for rnd in range(2):
-        slide_lead(th, t)
-        place(s, 3, th, t, vel=60 if rnd else 0 + 1, octave=1)
-        comp(t, A, rnd == 1)
-        t += th_len
-        # B section: steel drums + slide guitar trade a new phrase over the bridge
-        bridge = [(b * 4 + k, 1.0 if k < 3 else 1.0, [72 + key + d]) for b, row in enumerate(
-            [[0, 2, 4, 5], [7, 5, 4, 2], [4, 5, 7, 9], [11, 9, 7, 5], [2, 4, 5, 7], [9, 7, 5, 4], [7, 5, 4, 2], [-1, 0, 2, 4]])
-            for k, d in enumerate(row)]
-        place(s, 3, bridge, t, vel=90)
-        place(s, 4, bridge, t, vel=60, octave=1)
-        comp(t, B, True)
-        t += 32
+        big = rnd == 1
+        pick, _ = seq(ALOHA_PICKUP, t - 1.0)
+        verse, _ = seq(ALOHA_VERSE, t)
+        chorus, _ = seq(ALOHA_CHORUS, t + 32)
+        slide(pick + verse, 0.0)
+        if big:
+            place(s, 3, verse, 0.0, 12, 66)
+        comp(t, ALOHA_VERSE_CH, big)
+        slide(chorus, 0.0, 110)
+        place(s, 4, chorus, 0.0, -4 if False else 0, 54, octave=1)
+        place(s, 3, chorus, 0.0, 0, 70 if big else 1, octave=1)
+        comp(t + 32, ALOHA_CHORUS_CH, True)
+        t += 64
+        if rnd == 0:                                     # interlude: LavaJava theme on steel drums
+            place(s, 3, th, t, vel=92)
+            comp(t, ["G", "Em", "C", "D7"] * 2, True)
+            t += th_len
     return s, t
 
 
-# ======================================================================= INDONESIA (interim: LavaJava theme, gamelan style)
+# ======================================================================= INDONESIA — Rasa Sayang
+
+# Transcribed from the IMSLP melody sheet (folk tune, Maluku; sheet CC BY 4.0), F major.
+RASA_PICKUP = [(0.5, 69), (0.5, 70)]
+_R1 = [(1, 72), (1, 72), (1, 77), (0.5, 76), (0.5, 74)]
+_R2 = [(0.5, 72), (0.5, 72), (0.5, 69), (0.5, 70), (1, 72), (1, 76)]
+_R3 = [(0.5, 74), (0.5, 74), (0.5, 72), (0.5, 70), (1, 69), (0.5, 65), (0.5, 69)]
+RASA_REFRAIN = _R1 + _R2 + _R3 + [(0.75, 67), (0.25, 67), (0.5, 65), (0.5, 64), (1, 65), (0.5, 69), (0.5, 70)] + \
+    _R1 + _R2 + _R3 + [(0.75, 67), (0.25, 67), (0.5, 65), (0.5, 64), (0.5, 65), (0.5, None), (0.25, 69), (0.25, 69), (0.5, 70)]
+_V9 = [(0.5, 72), (0.25, 72), (0.25, 72), (0.5, 72), (0.5, 74), (0.75, 72), (0.25, 74), (0.5, 72), (0.5, 70)]
+_V10 = [(0.5, 69), (0.25, 69), (0.25, 67), (0.5, 65), (0.5, 67), (0.75, 69), (0.25, 69), (0.5, 69), (0.5, 69)]
+_V11 = [(0.5, 70), (0.25, 70), (0.25, 70), (0.5, 70), (0.5, 72), (0.75, 69), (0.25, 67), (0.5, 65), (0.5, 69)]
+RASA_VERSE = _V9 + _V10 + _V11 + [(0.5, 67), (0.25, 67), (0.25, 65), (0.5, 64), (0.5, 67), (0.75, 65), (0.25, 69), (0.5, 69), (0.5, 70)] + \
+    _V9 + _V10 + _V11 + [(0.5, 67), (0.25, 67), (0.25, 65), (0.5, 64), (0.5, 67), (1, 65), (0.5, 69), (0.5, 70)]
+RASA_REFRAIN_CH = ["F", "C7", ("Bb", "F"), ("C7", "F")] * 2
+RASA_VERSE_CH = ["F", "F", ("Bb", "C7"), ("C7", "F")] * 2
+
 
 def indonesia():
-    s = Song(126, seed=61)
-    setup(s, 0, KALIMBA, 104, 50, 45)
-    setup(s, 1, VIBES, 90, 78, 50)
-    setup(s, 2, SLAP_BASS, 96, 64, 15)
-    setup(s, 3, (9, 14), 76, 64, 60)    # carillon = bonang/gong colour
-    setup(s, 4, MARIMBA, 88, 30, 40)
-    setup(s, 5, (0, 14), 70, 64, 70)    # tubular bells (gong accents)
+    s = Song(124, seed=61)
+    setup(s, 0, (0, 75), 104, 56, 50)    # pan flute = suling
+    setup(s, 1, VIBES, 84, 76, 50)
+    setup(s, 2, SLAP_BASS, 98, 64, 15)
+    setup(s, 3, (9, 14), 70, 64, 60)     # carillon = bonang colour
+    setup(s, 4, MARIMBA, 90, 32, 40)     # saron-like
+    setup(s, 5, (0, 14), 72, 64, 70)     # tubular bells = gong accents
+    setup(s, 6, KALIMBA, 82, 88, 45)
     drums_setup(s, 92)
-    penta = [0, 2, 4, 7, 9]              # bright pentatonic (slendro-like)
-    key = 2                              # D
 
-    def p_of(deg, octv=0):
-        return 62 + key + penta[deg % 5] + 12 * (deg // 5 + octv) - 2
+    def comp(t0, chs, big):
+        for i, c in enumerate(chs):
+            b0 = t0 + i * 4
+            halves = c if isinstance(c, tuple) else (c, c)
+            for h, cc in enumerate(halves):
+                h0 = b0 + h * 2
+                tones = voicing(cc, 76, 3)
+                for q in range(8):                               # gamelan-style interlocking (kotekan)
+                    s.note(6, h0 + q * 0.25, 0.25, tones[(q * 2 + (q // 2)) % 3], 82 if q % 2 else 94)
+                r = bass_note(cc, 33)
+                for k, off in enumerate((0, 12, 7, 12)):
+                    s.note(2, h0 + k * 0.5, 0.45, r + off, 100 if k % 2 == 0 else 80)
+                s.note(4, h0, 0.9, voicing(cc, 64, 3)[0], 86)
+            s.hit(M.CONGA_LO, b0, 86)
+            s.hit(M.CONGA_HI, b0 + 1.5, 76)
+            s.hit(M.CONGA_LO, b0 + 2, 80)
+            s.hit(M.CONGA_HI, b0 + 3.5, 76)
+            for k in range(8):
+                s.hit(M.SHAKER, b0 + k * 0.5, 62 if k % 2 else 48)
+            if big:
+                s.hit(M.KICK, b0, 92)
+                s.hit(M.CLAP, b0 + 1, 74)
+                s.hit(M.CLAP, b0 + 3, 78)
+            if i % 4 == 0:
+                s.note(5, b0, 6.0, 41, 96)                       # gong at each phrase
 
-    cycles = [[0, 2, 1, 2, 4, 3, 2, 0], [2, 4, 5, 4, 3, 2, 1, 2], [4, 5, 7, 5, 4, 2, 3, 4], [5, 4, 2, 1, 2, 3, 1, 0]]
     t = 0.0
-    th, th_len = theme(key, octave=74)
+    th, th_len = theme(5, octave=72)                             # LavaJava theme in F
     place(s, 1, th, t, vel=90)
-    for k in range(0, int(th_len), 8):
-        s.note(5, t + k, 6.0, 50, 90)
-    for k in range(0, int(th_len), 2):
-        s.hit(M.CONGA_LO, t + k, 80)
+    place(s, 3, th, t, vel=62, octave=1)
+    comp(t, ["F", "Dm", "Bb", "C7"] * 2, False)
     t += th_len
-    for rnd in range(3):
-        for c in range(8):
-            cyc = cycles[c % 4]
-            c0 = t + c * 8
-            for k, deg in enumerate(cyc):
-                s.note(4, c0 + k, 0.9, p_of(deg), 96)               # saron-like balungan
-                nxt = cyc[(k + 1) % 8]
-                for q, d in enumerate((deg, nxt, deg, nxt)):        # interlocking kotekan
-                    s.note(0, c0 + k + q * 0.25, 0.25, p_of(d, 1), 84 if q % 2 else 96)
-                s.note(2, c0 + k, 0.45, p_of(cyc[0], -2) + (12 if k % 2 else 0), 96)
-                s.hit(M.CONGA_LO if k % 2 == 0 else M.CONGA_HI, c0 + k + (0.5 if k % 2 else 0), 82)
-                if rnd > 0 and k % 2 == 1:
-                    s.hit(M.CLAP, c0 + k, 72)
-                s.hit(M.SHAKER, c0 + k + 0.5, 60)
-            s.note(5, c0, 7.0, 50, 100)                              # gong at the cycle start
-            s.note(3, c0 + 4, 3.0, p_of(cyc[4], 0), 80)
-            if rnd == 0 or c % 2 == 1:
-                continue
-        if rnd < 2:
-            place(s, 1, th, t + 64, vel=96)
-            place(s, 3, th, t + 64, vel=70, octave=1)
-            for k in range(0, int(th_len), 2):
-                s.hit(M.CONGA_LO, t + 64 + k, 80)
-                s.note(2, t + 64 + k, 0.45, 38 + key, 96)
-            t += 64 + th_len
-        else:
-            t += 64
+    for rnd in range(2):
+        big = rnd == 1
+        pick, _ = seq(RASA_PICKUP, t - 1.0)
+        refrain, _ = seq(RASA_REFRAIN, t)
+        verse, _ = seq(RASA_VERSE, t + 32)
+        refrain2, _ = seq(RASA_REFRAIN, t + 64)
+        lead = 0 if rnd == 0 else 4
+        place(s, lead, pick + refrain, 0.0, 0, 106)
+        place(s, 1, refrain, 0.0, 0, 60, octave=1)
+        comp(t, RASA_REFRAIN_CH, big)
+        place(s, 4 if rnd == 0 else 0, verse, 0.0, 0, 100)
+        comp(t + 32, RASA_VERSE_CH, True)
+        place(s, 0, refrain2, 0.0, 0, 108)
+        place(s, 3, refrain2, 0.0, 0, 66, octave=1)
+        comp(t + 64, RASA_REFRAIN_CH, True)
+        t += 96
+        if rnd == 0:
+            place(s, 6, th, t, vel=96)
+            place(s, 5, th, t, vel=60, octave=-1)
+            comp(t, ["F", "Dm", "Bb", "C7"] * 2, True)
+            t += th_len
     return s, t
 
 

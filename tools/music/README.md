@@ -13,5 +13,5 @@ Needs, in `tools/third_party/` (not in git):
 
 Each region's track arranges a public-domain tune around one original LavaJava leitmotif:
 Italy = Funiculì, Funiculà (Denza, 1880) · Japan = Sōran Bushi (folk) ·
-Iceland = Á Sprengisandi (Kaldalóns, d. 1946) · Hawaii / Indonesia = interim theme
-arrangements until Aloha ʻOe / Rasa Sayange scores are added.
+Iceland = Á Sprengisandi (Kaldalóns, d. 1946) · Hawaii = Aloha ʻOe (Liliʻuokalani, 1884) ·
+Indonesia = Rasa Sayang (Maluku folk tune; IMSLP melody sheet by Stefan Adams, CC BY 4.0).
