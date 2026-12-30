@@ -72,7 +72,7 @@ def master(x, target_rms_db=-15.0, ceiling=0.93, comp_threshold=0.35, ratio=2.5)
     return x
 
 
-def eq(x, lowpass=None, bass_boost_db=0.0, bass_hz=120.0):
+def eq(x, lowpass=None, bass_boost_db=0.0, bass_hz=120.0, highpass=None):
     """FFT EQ: gentle low-pass and/or a low-shelf boost (for rumbles and booms)."""
     n = len(x)
     size = 1 << (n - 1).bit_length()
@@ -81,6 +81,8 @@ def eq(x, lowpass=None, bass_boost_db=0.0, bass_hz=120.0):
     g = np.ones_like(f)
     if lowpass:
         g /= np.sqrt(1 + (f / lowpass) ** 4)
+    if highpass:
+        g /= np.sqrt(1 + (highpass / np.maximum(f, 1.0)) ** 4)
     if bass_boost_db:
         g *= 1 + (10 ** (bass_boost_db / 20) - 1) / (1 + (f / bass_hz) ** 4)
     return np.fft.irfft(X * g[:, None], size, axis=0)[:n]
@@ -95,7 +97,7 @@ def fold_loop(x, loop_seconds):
     return out
 
 
-def render_song(song, name, out_dir, loop_beats=None, eq_opts=None, **fx):
+def render_song(song, name, out_dir, loop_beats=None, eq_opts=None, loudness_db=-15.0, **fx):
     """song: midi.Song. loop_beats: loop length (None = one-shot, trimmed)."""
     tmp_mid = os.path.join(out_dir, f"_{name}.mid")
     tmp_wav = os.path.join(out_dir, f"_{name}.raw.wav")
@@ -110,7 +112,7 @@ def render_song(song, name, out_dir, loop_beats=None, eq_opts=None, **fx):
         # trim trailing silence
         nz = np.where(np.abs(x).max(axis=1) > 1e-4)[0]
         x = x[:nz[-1] + SR // 10] if len(nz) else x
-    x = master(x)
+    x = master(x, target_rms_db=loudness_db)
     out = os.path.join(out_dir, f"{name}.wav")
     write(out, x)
     os.remove(tmp_wav)

@@ -43,6 +43,11 @@ WOODBLOCK = (0, 115)
 TUBULAR = (0, 14)
 TIMPANI = (0, 47)
 BASS_DRUM = (8, 116)
+EXPLOSION = (3, 127)
+BURST = (9, 125)
+DEBRIS = (4, 125)
+JET = (7, 125)
+CYMBAL = (11, 119)
 BASSOON = (0, 70)
 
 
@@ -100,31 +105,33 @@ def build_all(out):
         s.note(1, 0, 8.5, 72, 80, human=False, legato=1.0)
     one("sfx_sizzle_loop", out, sizzle, 120, loop_beats=8)
 
-    def rumble(s):  # deep earth rumble: low thunder, bass-drum and timpani rolls, surf roar
-        inst(s, 0, THUNDER, 127)
+    # ---- ERUPTION: sampled explosions, debris, roar (full range, loud)
+    def rumble(s):  # the volcano's roar while lava pours out
+        inst(s, 0, JET, 120)
         inst(s, 1, SEASHORE, 110)
-        inst(s, 2, TIMPANI, 115, reverb=60)
-        inst(s, 3, BASS_DRUM, 120, reverb=60)
+        inst(s, 2, THUNDER, 115, reverb=50)
+        inst(s, 3, BASS_DRUM, 110, reverb=60)
+        s.note(0, 0, 12.5, 36, 115, human=False, legato=1.0)
+        s.note(1, 0, 12.5, 40, 110, human=False, legato=1.0)
         for k in range(6):
-            s.note(0, k * 2, 3.0, 26 + (k % 3), 120, human=False)
-        s.note(1, 0, 12.5, 26, 120, human=False, legato=1.0)
-        for k in range(96):
-            s.note(2, k * 0.125, 0.2, 36 if k % 2 else 38, 60 + int(30 * (0.5 + 0.5 * __import__("math").sin(k / 7))), human=False)
+            s.note(2, k * 2 + 0.3, 3.0, 40 + (k % 3) * 2, 112, human=False)
         for k in range(24):
-            s.note(3, k * 0.5, 0.4, 33, 70 + (k % 4) * 8, human=False)
-    one("sfx_rumble_loop", out, rumble, 120, loop_beats=12, eq_opts=RUMBLY)
+            s.note(3, k * 0.5, 0.4, 35, 64 + (k % 4) * 10, human=False)
+    one("sfx_rumble_loop", out, rumble, 120, loop_beats=12, loudness_db=-11.0,
+        eq_opts={"highpass": 35.0, "lowpass": 5000.0, "bass_boost_db": 4.0, "bass_hz": 110.0})
 
-    for v in range(3):  # big eruption booms
+    for v in range(4):  # explosion booms during the flood
         def boom(s, v=v):
-            inst(s, 0, THUNDER, 127)
-            inst(s, 1, TIMPANI, 127, reverb=70)
-            inst(s, 2, BASS_DRUM, 127, reverb=70)
-            s.program(M.DRUMS, 0, 128, volume=120, reverb=70)
-            s.note(0, 0, 3.0, 24 + v * 2, 127, human=False)
-            s.note(1, 0, 2.0, 31 + v, 127, human=False)
-            s.note(2, 0, 2.0, 29 + v, 127, human=False)
-            s.hit(M.CRASH if v != 1 else 57, 0.02, 90)
-        one(f"sfx_boom_{v + 1}", out, boom, 120, eq_opts={"lowpass": 1400.0, "bass_boost_db": 8.0, "bass_hz": 100.0})
+            inst(s, 0, EXPLOSION, 127, reverb=55)
+            inst(s, 1, EXPLOSION, 120, reverb=55)
+            inst(s, 2, DEBRIS, 100, reverb=45)
+            inst(s, 3, THUNDER, 115, reverb=60)
+            s.note(0, 0, 2.0, 60 - v * 3, 127, human=False)
+            s.note(1, 0.02, 2.0, 48 - v * 2, 120, human=False)
+            s.note(2, 0.12, 1.2, 52 + v * 3, 90, human=False)
+            s.note(3, 0.25, 3.0, 45 + v, 105, human=False)
+        one(f"sfx_boom_{v + 1}", out, boom, 120, loudness_db=-10.0,
+            eq_opts={"highpass": 30.0, "bass_boost_db": 4.0, "bass_hz": 90.0})
 
     def steam(s):
         inst(s, 0, BREATH, 120)
@@ -140,17 +147,26 @@ def build_all(out):
         s.note(1, 0.3, 0.6, 43, 110, human=False)
     one("sfx_ignite", out, ignite, 120)
 
-    def eruption(s):
-        inst(s, 0, THUNDER, 127)
-        inst(s, 1, TIMPANI, 120)
-        s.program(M.DRUMS, 0, 128, volume=127, reverb=60)
-        s.note(0, 0, 6.0, 38, 127, human=False)
-        for k in range(16):
-            s.note(1, k * 0.125, 0.2, 40 + (k % 2) * 7, 70 + k * 3, human=False)
-        s.hit(M.CRASH, 2.0, 120)
-        s.hit(M.KICK, 2.0, 127)
-        s.note(1, 2.0, 2.0, 36, 127, human=False)
-    one("sfx_eruption", out, eruption, 120, eq_opts={"lowpass": 2500.0, "bass_boost_db": 6.0})
+    def eruption(s):  # the big one: double explosion, crash, roar
+        inst(s, 0, EXPLOSION, 127, reverb=60)
+        inst(s, 1, EXPLOSION, 127, reverb=60)
+        inst(s, 2, BURST, 115, reverb=50)
+        inst(s, 3, THUNDER, 120, reverb=70)
+        inst(s, 4, JET, 110, reverb=50)
+        inst(s, 5, TIMPANI, 120, reverb=60)
+        inst(s, 6, CYMBAL, 110, reverb=60)
+        inst(s, 7, DEBRIS, 100, reverb=50)
+        s.note(0, 0, 2.5, 55, 127, human=False)
+        s.note(1, 0.03, 2.5, 43, 127, human=False)
+        s.note(2, 0.0, 1.0, 60, 110, human=False)
+        s.note(5, 0.0, 2.0, 36, 127, human=False)
+        s.note(6, 0.02, 3.0, 60, 115, human=False)
+        s.note(7, 0.3, 1.5, 55, 100, human=False)
+        s.note(1, 1.4, 2.5, 50, 120, human=False)      # second blast
+        s.note(3, 0.6, 5.0, 43, 120, human=False)      # thunder tail
+        s.note(4, 0.8, 5.0, 38, 105, human=False)      # roar
+    one("sfx_eruption", out, eruption, 120, loudness_db=-9.0,
+        eq_opts={"highpass": 30.0, "bass_boost_db": 4.0, "bass_hz": 90.0})
 
     def splash(s):
         inst(s, 0, BUBBLES, 120)
