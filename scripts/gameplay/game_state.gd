@@ -17,7 +17,11 @@ func _ready() -> void:
 		best_stars = cf.get_value("progress", "best_stars", {})
 		for k in settings.keys():
 			settings[k] = cf.get_value("settings", k, settings[k])
-	if settings["fullscreen"] and not _headless():
+	var test_run := false   # screenshot / tour runs stay windowed at the size they ask for
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--autoshot") or x.begins_with("--tour"):
+			test_run = true
+	if settings["fullscreen"] and not _headless() and not test_run:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
