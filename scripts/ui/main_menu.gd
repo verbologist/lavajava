@@ -42,7 +42,9 @@ func _build_world() -> void:
 	Kitchen.build_room(self, Levels.count() * SPACING + 14.0)
 	for i in Levels.count():
 		var d := Levels.get_level(i)
-		var mc := CoffeeMachines.make(d.get("machine", "drip"))
+		var mini := IslandTerrain.for_level(d, 64)
+		var mc := CoffeeMachines.make(d.get("machine", "drip"), mini, d)
+		mini.free()
 		mc.position = Vector3((i - (Levels.count() - 1) * 0.5) * SPACING, 0, 0)
 		mc.scale = Vector3.ONE * 0.85
 		add_child(mc)
@@ -204,9 +206,9 @@ func _play() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var m := _machines[_sel]
-	var target := m.position + Vector3(0, 4.2, 21.0)
+	var target := m.position + Vector3(0, 6.5, 27.0)
 	_cam.position = _cam.position.lerp(target, 1.0 - exp(-4.0 * delta)) if _cam.position != Vector3.ZERO else target
-	_cam.look_at(m.position + Vector3(0, 1.6, 0), Vector3.UP)
+	_cam.look_at(m.position + Vector3(0, 3.6, 0), Vector3.UP)
 	_spot.position = m.position + Vector3(0, 16, 6)
 	_spot.look_at(m.position + Vector3(0, 3, 0), Vector3.UP)
 	for k in _machines.size():

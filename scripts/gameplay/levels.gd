@@ -89,7 +89,7 @@ static func all() -> Array:
 			"ruins": ["amphitheater", "temple", "colonnade", "arch"], "pasta": true, "togas": 0.35,
 			"win": "Bella! Italy is ablaze!",
 			"region": "italy",
-			"coffee": "Espresso", "machine": "moka", "par": 480.0,
+			"coffee": "Espresso", "machine": "espresso", "par": 480.0,
 			"landmarks": ["pizzeria", "leaning_tower", "lemon_grove"],
 		},
 		{
@@ -113,7 +113,7 @@ static func all() -> Array:
 			"ice_blocks": 6, "vineyards": 0,
 			"win": "The cone is conquered!",
 			"region": "japan",
-			"coffee": "Hot Canned Coffee", "machine": "vending", "par": 540.0,
+			"coffee": "Siphon Coffee", "machine": "siphon", "par": 540.0,
 			"landmarks": ["castle", "sushi", "ramen_stand", "koi_pond", "onsen", "zen_garden", "vending"],
 		},
 		{
@@ -137,7 +137,7 @@ static func all() -> Array:
 			"ice_blocks": 0, "vineyards": 0,
 			"win": "THE WHOLE WORLD IS BURNED!",
 			"region": "indonesia",
-			"coffee": "Kopi Tubruk from Java", "machine": "kopi", "par": 600.0,
+			"coffee": "Kopi from Java", "machine": "carafe", "par": 600.0,
 			"landmarks": ["rice_terraces", "gamelan", "batik", "satay", "wayang", "rafflesia", "rafflesia"],
 		},
 	]

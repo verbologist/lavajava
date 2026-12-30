@@ -150,6 +150,8 @@ func _ready() -> void:
 	# The island lives inside a giant coffee maker on a kitchen counter.
 	kitchen = Kitchen.new()
 	kitchen.machine_kind = data.get("machine", "drip")
+	kitchen.terrain = terrain
+	kitchen.data = data
 	kitchen.position = Vector3(0, 0, 6000)
 	add_child(kitchen)
 	kitchen.intro_done.connect(_on_intro_done)

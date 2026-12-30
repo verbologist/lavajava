@@ -24,6 +24,12 @@ var _lakes: Array[Vector3] = [] # x, z, radius
 
 
 func generate(burn_texture: Texture2D) -> void:
+	generate_heights()
+	_build_mesh(burn_texture)
+
+
+## Height field only (no mesh) — used for the miniature islands inside the coffee makers.
+func generate_heights() -> void:
 	_noise.seed = noise_seed
 	_noise.frequency = 0.02
 	_noise.fractal_octaves = 4
@@ -45,7 +51,6 @@ func generate(burn_texture: Texture2D) -> void:
 			var p := _grid_to_world(ix, iz)
 			heights[iz * n + ix] = _sample_shape(p.x, p.y)
 	_mark_ocean()
-	_build_mesh(burn_texture)
 
 
 var ocean := PackedByteArray()  # 1 = water connected to the map edge (sea); inland pools stay 0
@@ -196,6 +201,20 @@ func add_bulge(x: float, z: float, radius: float) -> void:
 			var rad := Vector2(p.x - x, p.y - z).length()
 			if rad < radius:
 				heights[iz * n + ix] += MiniVolcano.bulge(rad)
+
+
+## A height-only island for a region (menu dioramas). Free it when done.
+static func for_level(d: Dictionary, res: int = 72) -> IslandTerrain:
+	var t := IslandTerrain.new()
+	t.size = d["size"]
+	t.resolution = res
+	t.noise_seed = d["seed"]
+	t.volcano_height = d["volcano_height"]
+	t.volcano_radius = d["volcano_radius"]
+	t.lake_count = d["lakes"]
+	t.lake_radius = d["lake_radius"]
+	t.generate_heights()
+	return t
 
 
 ## Bilinear height at a world position.

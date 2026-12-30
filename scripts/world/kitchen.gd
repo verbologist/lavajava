@@ -7,6 +7,8 @@ signal intro_done
 signal outro_done
 
 var machine_kind := "drip"
+var terrain: IslandTerrain   # the island the miniature is modelled on
+var data: Dictionary = {}
 var machine: Node3D
 var cam: Camera3D
 
@@ -28,7 +30,7 @@ const OUTRO_LEN := 7.0
 
 func _ready() -> void:
 	build_room(self, 44.0)
-	machine = CoffeeMachines.make(machine_kind)
+	machine = CoffeeMachines.make(machine_kind, terrain, data)
 	add_child(machine)
 	cam = Camera3D.new()
 	cam.fov = 55.0
@@ -83,8 +85,8 @@ static func kitchen_environment() -> Environment:
 static func build_room(parent: Node3D, width: float) -> void:
 	var wood := PropFactory._mat("counter_wood", Color(0.55, 0.37, 0.22), 0.6)
 	var cream := PropFactory._mat("cabinet", Color(0.92, 0.86, 0.74), 0.7)
-	var tile_a := PropFactory._mat("tile_a", Color(0.95, 0.95, 0.92), 0.3)
-	var tile_b := PropFactory._mat("tile_b", Color(0.25, 0.55, 0.6), 0.3)
+	var tile_a := PropFactory._mat("tile_a", Color(0.95, 0.93, 0.87), 0.3)
+	var tile_b := PropFactory._mat("tile_b2", Color(0.9, 0.86, 0.78), 0.3)
 	var wall := PropFactory._mat("kitchen_wall", Color(0.96, 0.88, 0.72), 0.9)
 	var floor := PropFactory._mat("kitchen_floor", Color(0.42, 0.28, 0.18), 0.8)
 	var parts := [
@@ -98,10 +100,37 @@ static func build_room(parent: Node3D, width: float) -> void:
 		PropFactory.box(Vector3(10.0, 7.0, 0.12), Vector3(-width * 0.25, 19.0, -7.2), PropFactory.emissive("window_light", Color(0.7, 0.85, 1.0), 1.4)),
 		PropFactory.box(Vector3(10.8, 0.4, 0.4), Vector3(-width * 0.25, 15.4, -7.0), cream),
 	]
-	for row in 6:
-		for col in int(width / 2.0):
-			var mat := tile_b if (row + col) % 2 == 0 else tile_a
-			parts.append(PropFactory.box(Vector3(1.9, 1.9, 0.1), Vector3(-width * 0.5 + 1 + col * 2.0, 1.0 + row * 2.0, -7.2), mat))
+	for row in 7:
+		for col in int(width / 2.4):
+			var mat := tile_b if (row * 3 + col) % 2 == 0 else tile_a
+			var off := 1.2 if row % 2 else 0.0   # subway-tile bond
+			parts.append(PropFactory.box(Vector3(2.3, 1.1, 0.1), Vector3(-width * 0.5 + 1.2 + col * 2.4 + off, 0.65 + row * 1.2, -7.2), mat))
+	var white := PropFactory._mat("cabinet_white", Color(0.96, 0.95, 0.92), 0.5)
+	var pot := PropFactory._mat("terracotta", Color(0.72, 0.4, 0.26), 0.85)
+	var herb := PropFactory._mat("herbs", Color(0.28, 0.55, 0.22), 0.8)
+	var kraft := PropFactory._mat("kraft", Color(0.72, 0.58, 0.4), 0.9)
+	var bean := PropFactory._mat("bean", Color(0.3, 0.17, 0.08), 0.6)
+	# upper cabinets with knobs
+	for k in 3:
+		var x := width * 0.08 + k * 7.0
+		parts.append(PropFactory.box(Vector3(6.6, 8.0, 3.0), Vector3(x, 22.0, -5.8), white))
+		parts.append([PropFactory._sphere(0.3, 8, 4), PropFactory._t(Vector3(x + 2.6, 19.0, -4.25)), PropFactory._mat("chrome", Color(0.75, 0.76, 0.8), 0.3)])
+	# window sill herbs
+	for k in 3:
+		var px := -width * 0.25 - 3.0 + k * 3.0
+		parts.append([PropFactory._cone(0.9, 1.4, 1.2, 16), PropFactory._t(Vector3(px, 16.3, -6.4)), pot])
+		for j in 4:
+			parts.append([PropFactory._sphere(0.7, 10, 6), PropFactory._t(Vector3(px + cos(j * 1.6) * 0.5, 17.6 + (j % 2) * 0.5, -6.4 + sin(j * 1.6) * 0.4)), herb])
+	# coffee bag, jar of beans, mug, utensil crock, cutting board
+	parts.append(PropFactory.box(Vector3(2.4, 3.6, 1.4), Vector3(-width * 0.32, 1.8, -3.5), kraft))
+	parts.append([PropFactory._cone(1.3, 3.2, 1.3, 20), PropFactory._t(Vector3(width * 0.3, 1.6, -3.0)), PropFactory._mat("jar_glass_tint", Color(0.85, 0.9, 0.9), 0.1)])
+	for j in 14:
+		parts.append([PropFactory._sphere(0.28, 6, 3), PropFactory._t(Vector3(width * 0.3 + cos(j * 2.4) * 0.8, 0.4 + (j / 4) * 0.5, -3.0 + sin(j * 2.4) * 0.8), Vector3(1, 0.7, 1.3)), bean])
+	parts.append([PropFactory._cone(1.0, 2.0, 1.1, 20), PropFactory._t(Vector3(width * 0.36, 1.0, 2.5)), PropFactory._mat("mug", Color(0.93, 0.9, 0.84), 0.4)])
+	parts.append([PropFactory._cone(1.0, 2.6, 1.0, 18), PropFactory._t(Vector3(-width * 0.4, 1.3, -5.0)), PropFactory._mat("crock", Color(0.9, 0.88, 0.82), 0.6)])
+	for j in 3:
+		parts.append([PropFactory._cone(0.12, 4.0, 0.12, 6), Transform3D(Basis(Vector3(0, 0, 1), (j - 1) * 0.2), Vector3(-width * 0.4 + (j - 1) * 0.3, 3.6, -5.0)), PropFactory._mat("spoon_wood", Color(0.7, 0.5, 0.3), 0.7)])
+	parts.append(PropFactory.box(Vector3(3.6, 6.0, 0.4), Vector3(-width * 0.18, 3.0, -6.6), PropFactory._mat("board_wood", Color(0.62, 0.43, 0.26), 0.7)))
 	parts.append([PropFactory._cone(1.6, 1.2, 0.3, 20), PropFactory._t(Vector3(width * 0.2, 17.0, 1.0)), PropFactory._mat("lamp_shade", Color(0.2, 0.35, 0.3), 0.5)])
 	parts.append([PropFactory._sphere(0.45, 12, 6), PropFactory._t(Vector3(width * 0.2, 16.3, 1.0)), PropFactory.emissive("bulb", Color(1.0, 0.9, 0.7), 3.0)])
 	parts.append([PropFactory._cone(0.04, 14.0, 0.04, 4), PropFactory._t(Vector3(width * 0.2, 24.5, 1.0)), PropFactory._mat("brewer_black", Color(0.08, 0.08, 0.09))])
@@ -116,6 +145,16 @@ static func build_room(parent: Node3D, width: float) -> void:
 		l.omni_range = spec[2]
 		l.shadow_enabled = spec == [Vector3(0, 16, 6), 3.2, 45.0]
 		parent.add_child(l)
+	# warm morning sun streaming in through the window
+	var sun := SpotLight3D.new()
+	sun.light_color = Color(1.0, 0.86, 0.6)
+	sun.light_energy = 9.0
+	sun.spot_range = 70.0
+	sun.spot_angle = 38.0
+	sun.shadow_enabled = true
+	sun.position = Vector3(-width * 0.25, 24.0, -6.0)
+	parent.add_child(sun)
+	sun.look_at_from_position(sun.position, Vector3(width * 0.05, 0.0, 3.0), Vector3.UP)
 
 
 func _world(local: Vector3) -> Vector3:
@@ -133,7 +172,7 @@ func play_intro() -> void:
 	_t = 0.0
 	_switched = false
 	cam.current = true
-	cam.global_transform = _look(_world(Vector3(4, 8, 26)), _world(Vector3(0, 4, 0)))
+	cam.global_transform = _look(_world(Vector3(5, 11, 36)), _world(Vector3(0, 6, 0)))
 	_fade.color.a = 1.0
 	Audio.sfx("steam", -6.0, 0.6, 0.0)
 	set_process(true)
@@ -164,20 +203,20 @@ func _process(delta: float) -> void:
 
 
 func _intro(_delta: float) -> void:
-	var entry: Vector3 = _world(machine.get_meta("entry"))
-	var centre := _world(Vector3(0, 4, 0))
+	var entry: Vector3 = _world(machine.get_meta("peak"))
+	var centre := _world(Vector3(0, 6, 0))
 	# fade in from white, glide in, dive through the opening, flash to white
 	_fade.color.a = clampf(1.0 - _t / 0.6, 0.0, 1.0)
 	var k := clampf(_t / (INTRO_LEN - 0.9), 0.0, 1.0)
 	k = k * k * (3.0 - 2.0 * k)
-	var start := _world(Vector3(4, 8, 26))
-	var near := entry + Vector3(0, 3.0, 7.0)
+	var start := _world(Vector3(5, 11, 36))
+	var near := entry + Vector3(0, 2.2, 5.5)
 	var pos := start.lerp(near, k)
 	var look := centre.lerp(entry, k)
 	if _t > INTRO_LEN - 0.9:
 		var d := clampf((_t - (INTRO_LEN - 0.9)) / 0.9, 0.0, 1.0)
-		pos = near.lerp(entry + Vector3(0, 0.2, 0.2), d * d)
-		look = entry + Vector3(0, -2.0, 0)
+		pos = near.lerp(entry + Vector3(0, 0.15, 0.15), d * d)
+		look = entry + Vector3(0, -1.0, -0.3)
 		_fade.color.a = clampf((d - 0.45) / 0.55, 0.0, 1.0)
 		if not _switched and d > 0.3:
 			_switched = true
@@ -201,11 +240,17 @@ func _outro(delta: float) -> void:
 		_switched = true
 		cam.current = true
 		var cup: Vector3 = _world(machine.get_meta("cup"))
-		cam.global_transform = _look(cup + Vector3(5, 5, 16), cup + Vector3(0, 1.5, 0))
+		cam.global_transform = _look(cup + Vector3(6, 4, 19), cup + Vector3(0, -1.0, 0))
+		CoffeeMachines.char_diorama(machine.get_meta("diorama"))
+		var dsteam: CPUParticles3D = machine.get_meta("diorama").get_meta("steam")
+		dsteam.amount = 40
 		_steam.global_position = _world(machine.get_meta("spout")) + Vector3(0, 1.0, 0)
 		_steam.emitting = true
-		if machine_kind != "iced" and machine_kind != "vending":
+		if machine_kind in ["drip", "espresso", "carafe"]:
 			_stream.global_position = _world(machine.get_meta("spout"))
+			# fall only as far as the cup: t = sqrt(2d / g)
+			var drop: float = machine.get_meta("spout").y - machine.get_meta("cup").y + 0.6
+			_stream.lifetime = clampf(sqrt(2.0 * maxf(drop, 0.5) / 18.0), 0.2, 1.2)
 			_stream.emitting = true
 		_brew_snd.play()
 	_fade.color.a = maxf(0.0, _fade.color.a - delta * 2.0)
@@ -221,18 +266,18 @@ func _outro(delta: float) -> void:
 			var fm := fill.material_override as StandardMaterial3D
 			fm.albedo_color = Color(0.55, 0.38, 0.26).lerp(CoffeeMachines.COFFEE, k)
 			_steam.global_position = cup2 + Vector3(0, 3.0, 0)
-		"vending":
-			var can: Node3D = machine.get_meta("can")
-			if k > 0.15 and not can.visible:
-				can.visible = true
-				can.position.y = 3.0
-				var tw := create_tween()
-				tw.tween_property(can, "position:y", 1.2, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-				Audio.sfx_at("truck_melt", cup2, -6.0, 1.8, 0.05)
-			_steam.global_position = cup2 + Vector3(0, 1.2, 0)
+		"siphon":
+			# Water is pushed up from the globe and brews in the upper chamber.
+			var water: MeshInstance3D = machine.get_meta("water")
+			water.get_parent().scale = Vector3(1, maxf(0.05, 1.0 - k), 1)
+			fill.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
+		"espresso":
+			fill.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
+			var fill2: MeshInstance3D = machine.get_meta("fill2")
+			fill2.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
 		_:
 			fill.get_parent().scale = Vector3(1, maxf(0.001, k), 1)
-	cam.global_transform = _look(cam.global_position.lerp(cup2 + Vector3(3, 3.5, 11), delta * 0.4), cup2 + Vector3(0, 1.5, 0))
+	cam.global_transform = _look(cam.global_position.lerp(cup2 + Vector3(3, 2.5, 13), delta * 0.4), cup2 + Vector3(0, 0.5, 0))
 	if k >= 1.0 and not _dinged:
 		_dinged = true
 		_stream.emitting = false
