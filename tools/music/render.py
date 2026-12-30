@@ -72,6 +72,20 @@ def master(x, target_rms_db=-15.0, ceiling=0.93, comp_threshold=0.35, ratio=2.5)
     return x
 
 
+def eq(x, lowpass=None, bass_boost_db=0.0, bass_hz=120.0):
+    """FFT EQ: gentle low-pass and/or a low-shelf boost (for rumbles and booms)."""
+    n = len(x)
+    size = 1 << (n - 1).bit_length()
+    X = np.fft.rfft(x, size, axis=0)
+    f = np.fft.rfftfreq(size, 1 / SR)
+    g = np.ones_like(f)
+    if lowpass:
+        g /= np.sqrt(1 + (f / lowpass) ** 4)
+    if bass_boost_db:
+        g *= 1 + (10 ** (bass_boost_db / 20) - 1) / (1 + (f / bass_hz) ** 4)
+    return np.fft.irfft(X * g[:, None], size, axis=0)[:n]
+
+
 def fold_loop(x, loop_seconds):
     """Wrap everything after the loop point back onto the start (seamless reverb tails)."""
     L = int(round(loop_seconds * SR))
@@ -81,13 +95,15 @@ def fold_loop(x, loop_seconds):
     return out
 
 
-def render_song(song, name, out_dir, loop_beats=None, **fx):
+def render_song(song, name, out_dir, loop_beats=None, eq_opts=None, **fx):
     """song: midi.Song. loop_beats: loop length (None = one-shot, trimmed)."""
     tmp_mid = os.path.join(out_dir, f"_{name}.mid")
     tmp_wav = os.path.join(out_dir, f"_{name}.raw.wav")
     song.write(tmp_mid)
     fluid(tmp_mid, tmp_wav, **fx)
     x = read(tmp_wav)
+    if eq_opts:
+        x = eq(x, **eq_opts)
     if loop_beats:
         x = fold_loop(x, loop_beats * 60.0 / song.bpm)
     else:

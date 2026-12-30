@@ -120,7 +120,12 @@ func set_heat(ratio: float, cooling: bool) -> void:
 	else:
 		c = Color(1.0, 0.45, 0.05).lerp(Color(1.0, 0.95, 0.55), (ratio - 0.5) * 2.0)
 	_heat_fill.bg_color = c
-	_heat_label.text = "HEAT  %d°" % int(ratio * 100.0) + ("   — SIZZLING! YOU'RE COOLING!" if cooling else "")
+	_heat_label.text = "LAVA  %s°C" % _thousands(HeatModel.celsius(ratio * HeatModel.MAX_HEAT)) + ("   — SIZZLING! YOU'RE COOLING!" if cooling else "")
+
+
+static func _thousands(n: int) -> String:
+	var s := str(n)
+	return s.substr(0, s.length() - 3) + "," + s.substr(s.length() - 3) if s.length() > 3 else s
 
 
 func set_burned(percent: float) -> void:

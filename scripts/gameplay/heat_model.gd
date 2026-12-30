@@ -49,5 +49,19 @@ func burn_radius() -> float:
 	return 2.2 + ratio() * 5.0
 
 
+## Heat 0..100 shown as real lava temperature: 700 °C (solidifies) .. 1200 °C (white hot).
+const COLD_C := 700.0
+const HOT_C := 1200.0
+
+
+static func celsius(heat: float) -> int:
+	return int(round(COLD_C + (HOT_C - COLD_C) * clampf(heat / MAX_HEAT, 0.0, 1.0)))
+
+
+## A heat change expressed in degrees Celsius.
+static func delta_c(heat_amount: float) -> int:
+	return int(round(heat_amount * (HOT_C - COLD_C) / MAX_HEAT))
+
+
 static func can_melt_ice(heat: float) -> bool:
 	return heat >= ICE_MELT_HEAT

@@ -11,6 +11,7 @@ const MELT_HEAT := 60.0
 
 var level: LevelController
 var home := Vector3.ZERO
+var index := 0
 var state: S = S.PARKED
 
 var _yaw := 0.0
@@ -116,7 +117,7 @@ func _flat_dist(p: Vector3) -> float:
 
 func _choose_target() -> void:
 	var p := level.player
-	if not p.is_rock and _flat_dist(p.position) < SIGHT and level.is_land(p.position.x, p.position.z):
+	if not p.is_rock and _flat_dist(p.position) < SIGHT and level.is_land(p.position.x, p.position.z) and level.may_chase(self):
 		_target = p.position
 		_target_player = true
 		_has_target = true
@@ -142,6 +143,11 @@ func _physics_process(delta: float) -> void:
 
 	var goal := _target if _has_target else home
 	var dist := _flat_dist(goal)
+	var drive_goal := goal
+	if _target_player:
+		# Approach from this truck's own side instead of piling onto the others.
+		var a := index * 2.3 + 0.6
+		drive_goal = goal + Vector3(cos(a), 0, sin(a)) * 9.0
 	if _has_target:
 		if dist <= SPRAY_RANGE - 2.0 or (state == S.SPRAYING and dist <= SPRAY_RANGE + 2.0):
 			state = S.SPRAYING
@@ -152,7 +158,7 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		S.DRIVING:
-			_drive(goal, delta)
+			_drive(drive_goal, delta)
 		S.SPRAYING:
 			_turn_toward(goal, delta, 4.0)
 			_do_spray(goal, delta)
@@ -189,7 +195,18 @@ func _drive(goal: Vector3, delta: float) -> void:
 				desired = alt
 				break
 	_yaw = lerp_angle(_yaw, desired, 1.0 - exp(-3.0 * delta))
-	var nxt := position + Vector3(-sin(_yaw), 0, -cos(_yaw)) * SPEED * delta
+	var fwd := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	# Keep apart from other trucks.
+	for o in level.trucks:
+		if o == self or o.is_wrecked():
+			continue
+		var away := position - o.position
+		away.y = 0.0
+		var dd := away.length()
+		if dd < 8.0 and dd > 0.01:
+			fwd += away / dd * (8.0 - dd) / 8.0 * 1.5
+	fwd = fwd.normalized()
+	var nxt := position + fwd * SPEED * delta
 	if level.is_land(nxt.x, nxt.z):
 		position.x = nxt.x
 		position.z = nxt.z
@@ -234,7 +251,7 @@ func _check_contact(delta: float) -> void:
 			away.y = 0.0
 			p.push(away.normalized() * 14.0 + Vector3(0, 7, 0))
 			p.hit_cool(6.0)
-			level.hud.toast("Too cold to melt it! Get to %d° first." % int(MELT_HEAT))
+			level.hud.toast("Too cold to melt it! Get hotter than %d°C first." % HeatModel.celsius(MELT_HEAT))
 
 
 func _wreck() -> void:

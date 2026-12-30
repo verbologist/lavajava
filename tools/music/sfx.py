@@ -42,13 +42,17 @@ OCARINA = (0, 79)
 WOODBLOCK = (0, 115)
 TUBULAR = (0, 14)
 TIMPANI = (0, 47)
+BASS_DRUM = (8, 116)
 BASSOON = (0, 70)
 
 
-def one(name, out, build, bpm=120, loop_beats=None, **fx):
+RUMBLY = {"lowpass": 700.0, "bass_boost_db": 9.0, "bass_hz": 110.0}
+
+
+def one(name, out, build, bpm=120, loop_beats=None, eq_opts=None, **fx):
     s = Song(bpm, seed=hash(name) & 0xFFFF)
     build(s)
-    render.render_song(s, name, out, loop_beats=loop_beats, **fx)
+    render.render_song(s, name, out, loop_beats=loop_beats, eq_opts=eq_opts, **fx)
     print("rendered", name)
 
 
@@ -96,13 +100,31 @@ def build_all(out):
         s.note(1, 0, 8.5, 72, 80, human=False, legato=1.0)
     one("sfx_sizzle_loop", out, sizzle, 120, loop_beats=8)
 
-    def rumble(s):
-        inst(s, 0, THUNDER, 120)
-        inst(s, 1, SEASHORE, 100)
-        for k in range(4):
-            s.note(0, k * 3, 4.0, 36 + k % 2, 110, human=False)
-        s.note(1, 0, 12.5, 36, 110, human=False, legato=1.0)
-    one("sfx_rumble_loop", out, rumble, 120, loop_beats=12)
+    def rumble(s):  # deep earth rumble: low thunder, bass-drum and timpani rolls, surf roar
+        inst(s, 0, THUNDER, 127)
+        inst(s, 1, SEASHORE, 110)
+        inst(s, 2, TIMPANI, 115, reverb=60)
+        inst(s, 3, BASS_DRUM, 120, reverb=60)
+        for k in range(6):
+            s.note(0, k * 2, 3.0, 26 + (k % 3), 120, human=False)
+        s.note(1, 0, 12.5, 26, 120, human=False, legato=1.0)
+        for k in range(96):
+            s.note(2, k * 0.125, 0.2, 36 if k % 2 else 38, 60 + int(30 * (0.5 + 0.5 * __import__("math").sin(k / 7))), human=False)
+        for k in range(24):
+            s.note(3, k * 0.5, 0.4, 33, 70 + (k % 4) * 8, human=False)
+    one("sfx_rumble_loop", out, rumble, 120, loop_beats=12, eq_opts=RUMBLY)
+
+    for v in range(3):  # big eruption booms
+        def boom(s, v=v):
+            inst(s, 0, THUNDER, 127)
+            inst(s, 1, TIMPANI, 127, reverb=70)
+            inst(s, 2, BASS_DRUM, 127, reverb=70)
+            s.program(M.DRUMS, 0, 128, volume=120, reverb=70)
+            s.note(0, 0, 3.0, 24 + v * 2, 127, human=False)
+            s.note(1, 0, 2.0, 31 + v, 127, human=False)
+            s.note(2, 0, 2.0, 29 + v, 127, human=False)
+            s.hit(M.CRASH if v != 1 else 57, 0.02, 90)
+        one(f"sfx_boom_{v + 1}", out, boom, 120, eq_opts={"lowpass": 1400.0, "bass_boost_db": 8.0, "bass_hz": 100.0})
 
     def steam(s):
         inst(s, 0, BREATH, 120)
@@ -128,7 +150,7 @@ def build_all(out):
         s.hit(M.CRASH, 2.0, 120)
         s.hit(M.KICK, 2.0, 127)
         s.note(1, 2.0, 2.0, 36, 127, human=False)
-    one("sfx_eruption", out, eruption, 120)
+    one("sfx_eruption", out, eruption, 120, eq_opts={"lowpass": 2500.0, "bass_boost_db": 6.0})
 
     def splash(s):
         inst(s, 0, BUBBLES, 120)

@@ -74,9 +74,10 @@ func _pick(sound: String) -> AudioStream:
 	if not _variants.has(sound):
 		var list: Array[AudioStream] = []
 		for i in range(1, 9):
-			var p := "res://audio/%s_%d.ogg" % [sound, i]
-			if ResourceLoader.exists(p):
-				list.append(load(p))
+			for ext in ["ogg", "wav"]:
+				var p := "res://audio/%s_%d.%s" % [sound, i, ext]
+				if ResourceLoader.exists(p):
+					list.append(load(p))
 		if list.is_empty():
 			var s := get_stream(sound)
 			if s:

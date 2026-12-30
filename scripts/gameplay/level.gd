@@ -40,6 +40,8 @@ var _actors_root: Node3D
 var _buildings: Array[Flammable] = []
 var _village_centers: Array[Vector3] = []
 var _truck_timer := -1.0
+var _truck_count := 0
+var _trucks_started := false
 var _station_lost := false
 var _arrow: MeshInstance3D
 var _arrow_t := 0.0
@@ -52,6 +54,8 @@ var _flood_order: Array = []
 var _flood_idx := 0
 var _fountain: CPUParticles3D
 var _steam_t := 0.0
+var _boom_t := 0.0
+var _grumble_warned := false
 var _helis: Array[Helicopter] = []
 var _ruins: Array[Node3D] = []        # stone / water landmarks (finale buries or boils them)
 var _sights: Array[Node3D] = []       # everything with a "title" the player can discover
@@ -147,6 +151,7 @@ func _ready() -> void:
 
 	for i in int(data["trucks"]):
 		_spawn_truck()
+	_trucks_started = true
 	for i in int(data["helis"]):
 		var h := Helicopter.new()
 		h.level = self
@@ -825,17 +830,26 @@ func _spawn_truck() -> void:
 		return
 	var t := FireTruck.new()
 	t.level = self
+	t.index = _truck_count
 	var c := _village_centers[0]
 	var out := (c - station_pos)
 	out.y = 0.0
 	out = out.normalized()
-	var side := Vector3(-out.z, 0, out.x)
-	var slot := trucks.filter(func(x): return not x.is_wrecked()).size()
-	t.home = station_pos + out * 6.0 + side * (slot - 1) * 3.2
-	t.position = t.home
+	# Each truck patrols its own village, so they come from different directions.
+	var zone := _village_centers[_truck_count % _village_centers.size()]
+	var home := station_pos + out * 6.0
+	if _truck_count % _village_centers.size() != 0:
+		var dir := Vector3(zone.x, 0, zone.z).normalized()
+		home = zone + dir * 8.0
+		if not is_land(home.x, home.z):
+			home = zone
+	t.home = home
+	# The first wave starts in its zone; replacements leave the station and drive out.
+	t.position = home if not _trucks_started else station_pos + out * 6.0
 	t.rotation.y = atan2(-out.x, -out.z)
 	_actors_root.add_child(t)
 	trucks.append(t)
+	_truck_count += 1
 
 
 func on_truck_wrecked(t: FireTruck) -> void:
@@ -858,6 +872,16 @@ func is_land(x: float, z: float) -> bool:
 	if absf(x) > half or absf(z) > half:
 		return false
 	return terrain.get_height(x, z) > 0.35
+
+
+## Only the two trucks nearest the lava chase it; the rest keep fighting fires.
+func may_chase(t: FireTruck) -> bool:
+	var d := t.position.distance_to(player.position)
+	var closer := 0
+	for o in trucks:
+		if o != t and not o.is_wrecked() and o.position.distance_to(player.position) < d:
+			closer += 1
+	return closer < 2
 
 
 ## Position of the closest burning thing within r, or null.
@@ -1015,6 +1039,15 @@ func _physics_process(delta: float) -> void:
 		percent = GameRules.burned_percent(burned_props, props.size(), burn.burned_cells, burn.land_cells)
 	if state == "playing" and GameRules.is_win(percent):
 		_start_finale()
+	# The volcano grumbles as you get close to the eruption threshold.
+	if state == "playing":
+		var near := clampf((percent - (GameRules.WIN_PERCENT - 12.0)) / 12.0, 0.0, 1.0)
+		Audio.drive_loop(_rumble_snd, near * 0.6, -6.0, delta)
+		if near > 0.0:
+			cam.shake = maxf(cam.shake, near * 0.18)
+			if not _grumble_warned:
+				_grumble_warned = true
+				hud.toast("The volcano is rumbling... keep burning!")
 
 	if state == "finale":
 		_run_finale(delta)
@@ -1155,7 +1188,13 @@ func _run_finale(delta: float) -> void:
 			if h > -1.5 and h < 0.5:
 				puff(Vector3(x, 0.5, z), "steam")
 
-	Audio.drive_loop(_rumble_snd, 1.0 if k < 1.0 else 0.0, -4.0, delta)
+	Audio.drive_loop(_rumble_snd, 1.0 if _finale_t < 13.0 else 0.0, 2.0, delta)
+	# Random ground-shaking booms while the volcano erupts.
+	_boom_t -= delta
+	if _boom_t <= 0.0 and _finale_t < 12.0:
+		_boom_t = _rng.randf_range(0.7, 1.8)
+		Audio.sfx("boom", 0.0, _rng.randf_range(0.8, 1.1), 0.05)
+		cam.shake = maxf(cam.shake, 0.85)
 	if _finale_t > 15.0:
 		state = "won"
 		Audio.drive_loop(_rumble_snd, 0.0, -4.0, 1.0)
@@ -1317,5 +1356,9 @@ func _on_player_rock() -> void:
 func _save_screenshot(path: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
+	var tp := []
+	for t in trucks:
+		tp.append("(%d,%d)" % [t.position.x, t.position.z])
+	print("Trucks at: ", " ".join(tp))
 	print("Saved screenshot: ", path, "  (", Engine.get_frames_per_second(), " fps, burned ",
 		snappedf(percent, 0.1), "%, props ", props.size(), ", critters ", critters.size(), ")")

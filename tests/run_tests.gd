@@ -51,7 +51,7 @@ func _test_rules() -> void:
 	check(is_equal_approx(GameRules.burned_percent(0, 100, 0, 100), 0.0), "nothing burned = 0%")
 	check(is_equal_approx(GameRules.burned_percent(100, 100, 100, 100), 100.0), "everything burned = 100%")
 	check(is_equal_approx(GameRules.burned_percent(50, 100, 50, 100), 50.0), "half burned = 50%")
-	check(GameRules.is_win(85.0) and not GameRules.is_win(84.9), "finale eruption threshold at 85%")
+	check(GameRules.is_win(80.0) and not GameRules.is_win(79.9), "finale eruption threshold at 80%")
 	_test_levels()
 
 

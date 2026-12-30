@@ -44,7 +44,7 @@ func _physics_process(delta: float) -> void:
 			p.hit_cool(10.0)
 			Audio.sfx("bonk", -2.0)
 			level.puff(position, "steam")
-			level.hud.toast("BONK! Ice cube! -10°")
+			level.hud.toast("BONK! Ice cube! -%d°C" % HeatModel.delta_c(10.0))
 			queue_free()
 			return
 		var g := level.terrain.get_height(position.x, position.z)
